@@ -37,7 +37,7 @@ const ROLES={
 const SEC_REP=[["","ไม่ซ้ำ"],["d","ทุกวัน"],["wd","ทุกวันทำงาน (จ.–ศ.)"],["w","ทุกสัปดาห์"],["m","ทุกเดือน (วันที่เดิม)"],["y","ทุกปี (วันที่เดิม)"]];
 
 // ===== Color palette for executives =====
-const SEC_COL=["#2f80c8","#2e9e6b","#e08a1e","#c94c4c","#8a5cc7","#3aa5a5","#d1568f","#6b7a89"];
+const SEC_COL=["#7A9FDC","#8BD5C3","#E8A84C","#D96B7E","#9B8FDB","#5CBDB3","#E8A0C0","#A69BBF"];
 
 // ===== Icons =====
 const ICON={
@@ -79,24 +79,26 @@ function applyTheme(){
   const night=isNight(), s=document.documentElement.style;
   document.documentElement.setAttribute("data-night",night?"1":"0");
   if(night){
-    s.setProperty("--paper","#0d1520"); s.setProperty("--card","#141e2b");
+    s.setProperty("--paper","#1a1625"); s.setProperty("--card","#231e30");
     s.setProperty("--line","rgba(255,255,255,.08)"); s.setProperty("--line-2","rgba(255,255,255,.14)");
-    s.setProperty("--ink","#e2e8f0"); s.setProperty("--ink-2","#94a3b8"); s.setProperty("--ink-3","#64748b");
-    s.setProperty("--accent","#60a5fa"); s.setProperty("--accent-2","#3b82f6"); s.setProperty("--accent-soft","rgba(96,165,250,.12)");
-    s.setProperty("--ok","#34d399"); s.setProperty("--ok-soft","rgba(52,211,153,.12)");
-    s.setProperty("--run","#fbbf24"); s.setProperty("--run-soft","rgba(251,191,36,.12)");
-    s.setProperty("--wait","#94a3b8"); s.setProperty("--wait-soft","rgba(148,163,184,.1)");
-    s.setProperty("--over","#f87171"); s.setProperty("--over-soft","rgba(248,113,113,.12)");
+    s.setProperty("--ink","#e8e4ef"); s.setProperty("--ink-2","#a89ec4"); s.setProperty("--ink-3","#6b6183");
+    s.setProperty("--accent","#b8a9e8"); s.setProperty("--accent-2","#9b8ad8"); s.setProperty("--accent-soft","rgba(184,169,232,.12)");
+    s.setProperty("--ok","#7ecba1"); s.setProperty("--ok-soft","rgba(126,203,161,.12)");
+    s.setProperty("--run","#f0c87a"); s.setProperty("--run-soft","rgba(240,200,122,.12)");
+    s.setProperty("--wait","#a89ec4"); s.setProperty("--wait-soft","rgba(168,158,196,.1)");
+    s.setProperty("--over","#e88b9a"); s.setProperty("--over-soft","rgba(232,139,154,.12)");
+    s.setProperty("--pink","#e8a0c0"); s.setProperty("--pink-soft","rgba(232,160,192,.12)");
     document.documentElement.style.colorScheme="dark";
   }else{
-    s.setProperty("--paper","#f1f5f9"); s.setProperty("--card","#ffffff");
-    s.setProperty("--line","#e2e8f0"); s.setProperty("--line-2","#cbd5e1");
-    s.setProperty("--ink","#1e293b"); s.setProperty("--ink-2","#475569"); s.setProperty("--ink-3","#94a3b8");
-    s.setProperty("--accent","#2563eb"); s.setProperty("--accent-2","#3b82f6"); s.setProperty("--accent-soft","rgba(37,99,235,.08)");
-    s.setProperty("--ok","#10b981"); s.setProperty("--ok-soft","#d1fae5");
-    s.setProperty("--run","#f59e0b"); s.setProperty("--run-soft","#fef3c7");
-    s.setProperty("--wait","#94a3b8"); s.setProperty("--wait-soft","#f1f5f9");
-    s.setProperty("--over","#ef4444"); s.setProperty("--over-soft","#fee2e2");
+    s.setProperty("--paper","#F8F5FF"); s.setProperty("--card","#ffffff");
+    s.setProperty("--line","#E8E2F0"); s.setProperty("--line-2","#D4CBDF");
+    s.setProperty("--ink","#2D2440"); s.setProperty("--ink-2","#6B5F80"); s.setProperty("--ink-3","#A69BBF");
+    s.setProperty("--accent","#7C6DC8"); s.setProperty("--accent-2","#9B8FDB"); s.setProperty("--accent-soft","rgba(124,109,200,.08)");
+    s.setProperty("--ok","#5CB88A"); s.setProperty("--ok-soft","#E5F7EE");
+    s.setProperty("--run","#E8A84C"); s.setProperty("--run-soft","#FFF5E0");
+    s.setProperty("--wait","#A69BBF"); s.setProperty("--wait-soft","#F3F0F8");
+    s.setProperty("--over","#D96B7E"); s.setProperty("--over-soft","#FDEDF0");
+    s.setProperty("--pink","#E8A0C0"); s.setProperty("--pink-soft","#FFF0F6");
     document.documentElement.style.colorScheme="light";
   }
 }
@@ -224,7 +226,7 @@ const newRec=(t,extra)=>Object.assign({_id:uuid(),t,ex:ST.ex!=="all"?ST.ex:(secE
 
 // ===== App State =====
 const ST={
-  view:"queue",   // queue | req | doc | trip | set
+  view:"queue",   // queue | req | doc | trip | set | yearly | daily | habit | budget | projects
   tab:"queue",    // current tab
   ex:"all",       // selected executive filter
   day:"",         // selected day
@@ -234,16 +236,84 @@ const ST={
   until:0,        // lockout until
   q:"",           // search query
   mini:"",        // mini calendar month
+  yr:new Date().getFullYear(),
+  mo:new Date().getMonth(),
 };
+
+// ===== Auto-Draft System (localStorage backup) =====
+const DRAFT={
+  save(key,data){try{localStorage.setItem("ep_draft_"+key,JSON.stringify({data,ts:Date.now()}));}catch(e){}},
+  load(key){try{const s=localStorage.getItem("ep_draft_"+key);if(!s)return null;const d=JSON.parse(s);if(Date.now()-d.ts>86400000)return DRAFT.clear(key),null;return d.data;}catch(e){return null;}},
+  clear(key){try{localStorage.removeItem("ep_draft_"+key);}catch(e){}},
+  clearAll(){try{Object.keys(localStorage).filter(k=>k.startsWith("ep_draft_")).forEach(k=>localStorage.removeItem(k));}catch(e){}}
+};
+// Auto-save visible form inputs every 3s
+let _draftTimer=null;
+function draftWatch(formKey){
+  if(_draftTimer)clearInterval(_draftTimer);
+  _draftTimer=setInterval(()=>{
+    const inputs=document.querySelectorAll(".dlg input,.dlg select,.dlg textarea");
+    if(!inputs.length){clearInterval(_draftTimer);return;}
+    const data={};
+    inputs.forEach(inp=>{if(inp.id)data[inp.id]=inp.type==="checkbox"?inp.checked:inp.value;});
+    DRAFT.save(formKey,data);
+  },3000);
+}
+function draftRestore(formKey){
+  const d=DRAFT.load(formKey);
+  if(!d)return false;
+  setTimeout(()=>{
+    Object.entries(d).forEach(([id,val])=>{
+      const inp=el(id);
+      if(!inp)return;
+      if(inp.type==="checkbox")inp.checked=val;
+      else inp.value=val;
+    });
+  },50);
+  return true;
+}
+
+// ===== Sticker Picker =====
+const STICKERS={
+  "📋 งาน":["📋","✅","❌","⏰","📌","🎯","💡","⚡","🔥","✨","📝","📎"],
+  "😊 อารมณ์":["😊","😄","🥰","😴","😤","🤔","💪","🙏","❤️","💜","🌟","🎉"],
+  "🏢 ออฟฟิศ":["📊","📈","💼","🖥","📞","📧","🏢","🤝","📅","🗂","💰","🏆"],
+  "🌿 ธรรมชาติ":["🌸","🌿","☀️","🌙","⭐","🌈","🍃","🌺","🦋","🌻","💐","🍀"],
+  "☕ ไลฟ์สไตล์":["☕","🧘","🏃","🎵","📚","✈️","🍽","💤","🛒","🎨","💅","🧡"]
+};
+function stickerPicker(targetId){
+  let html='<div class="sticker-wrap">';
+  for(const[cat,list]of Object.entries(STICKERS)){
+    html+=`<div class="sticker-cat"><small>${cat}</small><div class="sticker-row">${list.map(s=>`<button class="sticker-btn" onclick="insertSticker('${targetId}','${s}')">${s}</button>`).join("")}</div></div>`;
+  }
+  html+='</div>';
+  return html;
+}
+function insertSticker(targetId,emoji){
+  const inp=el(targetId);
+  if(!inp)return;
+  const pos=inp.selectionStart||inp.value.length;
+  inp.value=inp.value.slice(0,pos)+emoji+inp.value.slice(pos);
+  inp.focus();
+  inp.selectionStart=inp.selectionEnd=pos+emoji.length;
+}
+function filteredExecs(){
+  return ST.ex==="all"?secEx:secEx.filter(e=>e.id===ST.ex);
+}
 // ===== Executive Planner — Navigation + PIN + Executive Manager =====
 
 // ===== Tabs =====
 const EP_TABS=[
-  {k:"queue", label:"คิวนัดหมาย", icon:ICON.cal},
-  {k:"req",   label:"คำขอ/ประสานงาน", icon:ICON.text},
-  {k:"doc",   label:"เอกสาร", icon:ICON.text},
-  {k:"trip",  label:"เดินทาง/สั่งการ", icon:"<path d='M12 2C8 2 5 6 5 10c0 6 7 12 7 12s7-6 7-12c0-4-3-8-7-8zm0 11a3 3 0 110-6 3 3 0 010 6z'/>"},
-  {k:"set",   label:"ตั้งค่า", icon:ICON.set}
+  {k:"queue",   label:"คิวนัดหมาย", icon:ICON.cal},
+  {k:"yearly",  label:"แผนปี/ไตรมาส", icon:"<path d='M19 3h-1V1h-2v2H8V1H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zm0 16H5V9h14v10z'/>"},
+  {k:"daily",   label:"แผนวัน", icon:"<path d='M12 2a10 10 0 100 20 10 10 0 000-20zm1 10H7v-2h6V6h2v6z'/>"},
+  {k:"habit",   label:"Habit/Mood", icon:"<path d='M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14 2 9.27l6.91-1.01z'/>"},
+  {k:"budget",  label:"งบ/ค่าใช้จ่าย", icon:"<path d='M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1H6.5c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.88-4.4z'/>"},
+  {k:"projects",label:"Projects", icon:"<path d='M20 6h-8l-2-2H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2zm0 12H4V8h16v10z'/>"},
+  {k:"req",     label:"คำขอ", icon:ICON.text},
+  {k:"doc",     label:"เอกสาร", icon:ICON.text},
+  {k:"trip",    label:"เดินทาง/สั่งการ", icon:"<path d='M12 2C8 2 5 6 5 10c0 6 7 12 7 12s7-6 7-12c0-4-3-8-7-8zm0 11a3 3 0 110-6 3 3 0 010 6z'/>"},
+  {k:"set",     label:"ตั้งค่า", icon:ICON.set}
 ];
 
 function navRender(){
@@ -259,20 +329,29 @@ function navTo(tab){
 // ===== Top bar =====
 function topBar(){
   const exSel=secEx.length>1?`<select id="exFilter" onchange="filterEx(this.value)" class="ex-sel"><option value="all">ทุกท่าน</option>${secEx.map(e=>`<option value="${e.id}" ${ST.ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("")}</select>`:secEx.length===1?`<b class="ex-name">${esc(secEx[0].name)}</b>`:"";
-  el("topbar").innerHTML=`<div class="top-left"><span class="app-name">${EP_NAME}</span> <small class="ver">v${EP_VERSION}</small></div><div class="top-right">${exSel} <button class="btn-icon" onclick="lockApp()" title="ล็อก">${svg(ICON.lock,18)}</button></div>`;
+  el("topbar").innerHTML=`<div class="top-left"><img src="logo.png" alt="EP" class="app-logo" onclick="refreshApp()" title="รีเฟรช"><span class="app-name" onclick="refreshApp()">${EP_NAME}</span></div><div class="top-right">${exSel} <button class="btn-icon btn-today" onclick="goToday()" title="วันนี้">📅 Today</button> <button class="btn-icon" onclick="lockApp()" title="ล็อก">${svg(ICON.lock,18)}</button></div>`;
 }
 function filterEx(v){ ST.ex=v; renderMain(); }
+// ===== Refresh app (tap logo) =====
+function refreshApp(){location.reload();}
+// ===== Go to today =====
+function goToday(){ST.day=today();ST.tab="queue";navRender();renderMain();notify("กลับวันนี้แล้ว","ok");}
 
 // ===== Main render dispatcher =====
 function renderMain(){
   const c=el("main");
   if(!ST.unl){ pinScreen(c); return; }
   switch(ST.tab){
-    case "queue": queueRender(c); break;
-    case "req":   reqRender(c); break;
-    case "doc":   docRender(c); break;
-    case "trip":  tripRender(c); break;
-    case "set":   setRender(c); break;
+    case "queue":    queueRender(c); break;
+    case "yearly":   yearlyRender(c); break;
+    case "daily":    dailyRender(c); break;
+    case "habit":    habitRender(c); break;
+    case "budget":   budgetRender(c); break;
+    case "projects": projectsRender(c); break;
+    case "req":      reqRender(c); break;
+    case "doc":      docRender(c); break;
+    case "trip":     tripRender(c); break;
+    case "set":      setRender(c); break;
     default: c.innerHTML="<p>เลือกเมนู</p>";
   }
 }
@@ -284,30 +363,62 @@ async function hashPin(pin,salt){
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
 }
 
+let pinBuf="";
 function pinScreen(c){
+  pinBuf="";
   if(ST.until>Date.now()){
     const sec=Math.ceil((ST.until-Date.now())/1000);
     c.innerHTML=`<div class="pin-box"><h2>${svg(ICON.lock,28)} ล็อก</h2><p class="warn">ป้อนผิดเกินกำหนด · รอ ${sec} วินาที</p></div>`;
     setTimeout(()=>renderMain(),1000); return;
   }
-  c.innerHTML=`<div class="pin-box"><h2>${svg(ICON.lock,28)} ป้อน PIN</h2><p>เพื่อเข้าใช้งาน Executive Planner</p><div class="pin-row"><input type="password" id="pinIn" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="••••" class="pin-input"><button class="btn-pri" onclick="pinCheck()">ปลดล็อก</button></div>${!secPin?'<p class="hint">ยังไม่ตั้ง PIN — ตั้งค่าก่อน</p><button class="btn-sec" onclick="pinSetup()">ตั้ง PIN ใหม่</button>':""}</div>`;
-  setTimeout(()=>{const i=el("pinIn");if(i)i.focus();},100);
+  const dots=Array(6).fill(0).map((_,i)=>`<span class="pin-dot" id="pd${i}"></span>`).join("");
+  const keys=[1,2,3,4,5,6,7,8,9,"bio",0,"del"].map(k=>{
+    if(k==="bio")return`<button class="numpad-btn numpad-bio" onclick="tryBiometric()" title="สแกนนิ้ว">👆</button>`;
+    if(k==="del")return`<button class="numpad-btn numpad-del" onclick="pinKeyDel()">⌫</button>`;
+    return`<button class="numpad-btn" onclick="pinKey(${k})">${k}</button>`;
+  }).join("");
+  c.innerHTML=`<div class="pin-box"><img src="logo.png" alt="EP" class="pin-logo"><h2>Executive Planner</h2><p class="pin-sub">ป้อน PIN เพื่อเข้าใช้งาน</p><div class="pin-dots">${dots}</div><div class="numpad">${keys}</div>${!secPin?'<p class="hint">ยังไม่ตั้ง PIN</p><button class="btn-sec btn-sm" onclick="pinSetup()">ตั้ง PIN ใหม่</button>':""}</div>`;
 }
-
-async function pinCheck(){
-  const v=(el("pinIn")||{}).value||"";
+function pinKey(n){
+  if(pinBuf.length>=6)return;
+  pinBuf+=n;
+  for(let i=0;i<6;i++){const d=document.getElementById("pd"+i);if(d)d.classList.toggle("filled",i<pinBuf.length);}
+  if(pinBuf.length>=4&&secPin)setTimeout(()=>pinCheckBuf(),150);
+}
+function pinKeyDel(){
+  pinBuf=pinBuf.slice(0,-1);
+  for(let i=0;i<6;i++){const d=document.getElementById("pd"+i);if(d)d.classList.toggle("filled",i<pinBuf.length);}
+}
+async function pinCheckBuf(){
   if(!secPin){notify("ยังไม่ตั้ง PIN","warn");return;}
-  const h=await hashPin(v,secPin.salt);
+  const h=await hashPin(pinBuf,secPin.salt);
   if(h===secPin.hash){
-    ST.unl=true; ST.fails=0; ST.last=Date.now();
-    topBar(); navRender(); renderMain(); notify("ปลดล็อกแล้ว","ok");
-  }else{
+    ST.unl=true;ST.fails=0;ST.last=Date.now();
+    topBar();navRender();renderMain();notify("ปลดล็อกแล้ว ✨","ok");
+  }else if(pinBuf.length>=6){
     ST.fails++;
     if(ST.fails>=5){ST.until=Date.now()+300000;ST.fails=0;notify("ป้อนผิด 5 ครั้ง · ล็อก 5 นาที","error");}
     else notify(`PIN ไม่ถูกต้อง (${ST.fails}/5)`,"warn");
-    renderMain();
+    pinBuf="";renderMain();
   }
 }
+// ===== Biometric (WebAuthn) =====
+async function tryBiometric(){
+  if(!window.PublicKeyCredential){notify("อุปกรณ์ไม่รองรับ biometric","warn");return;}
+  try{
+    const credId=localStorage.getItem("ep_bio_cred");
+    if(!credId){notify("ยังไม่ตั้ง biometric · ตั้งได้ในตั้งค่า","info");return;}
+    const challenge=new Uint8Array(32);crypto.getRandomValues(challenge);
+    const cred=await navigator.credentials.get({publicKey:{
+      challenge,timeout:60000,rpId:location.hostname,
+      allowCredentials:[{id:Uint8Array.from(atob(credId),c=>c.charCodeAt(0)),type:"public-key",transports:["internal"]}],
+      userVerification:"required"
+    }});
+    if(cred){ST.unl=true;ST.fails=0;ST.last=Date.now();topBar();navRender();renderMain();notify("ปลดล็อกแล้ว 👆","ok");}
+  }catch(e){notify("Biometric ไม่สำเร็จ","warn");}
+}
+
+// pinCheck via numpad (see pinCheckBuf above)
 async function pinSetup(){
   const v=prompt("ตั้ง PIN ใหม่ (4-6 หลัก):");
   if(!v||!/^\d{4,6}$/.test(v)){notify("PIN ต้องเป็นตัวเลข 4-6 หลัก","warn");return;}
@@ -800,6 +911,627 @@ function setTheme(mode){
   try{localStorage.setItem("ep-theme",JSON.stringify(theme));}catch(e){}
   applyTheme(); renderMain();
 }
+// ===== Executive Planner — Yearly + Quarterly Plan =====
+
+// ===== Yearly View =====
+let yrYear=new Date().getFullYear();
+
+function yearlyRender(c){
+  const execs=filteredExecs();
+  if(!execs.length){c.innerHTML="<p class='muted'>เพิ่มผู้บริหารก่อน</p>";return;}
+  const toolbar=`<div class="q-toolbar"><b>แผนรายปี ${yrYear+543}</b><div class="q-nav"><button class="btn-icon" onclick="yrYear--;yearlyRender(el('main'))">◀</button><button class="btn-icon" onclick="yrYear=new Date().getFullYear();yearlyRender(el('main'))">ปีนี้</button><button class="btn-icon" onclick="yrYear++;yearlyRender(el('main'))">▶</button></div>${canEdit()?`<button class="btn-pri btn-sm" onclick="yrGoalEdit()">✏ เป้าหมายปี</button>`:""}</div>`;
+  // Year goals
+  const yg=secs.find(r=>r.t==="yearly"&&r.year===yrYear&&(ST.ex==="all"||r.ex===ST.ex));
+  const goalsHtml=yg?`<div class="yr-goals card-box"><h4>🎯 เป้าหมายปี ${yrYear+543}</h4><div class="yr-goal-text">${esc(yg.goals||"").replace(/\n/g,"<br>")}</div></div>`:"";
+  // Quarterly overview
+  const quarters=[[0,1,2],[3,4,5],[6,7,8],[9,10,11]];
+  const qLabels=["Q1","Q2","Q3","Q4"];
+  const qMonths=[["ม.ค.","ก.พ.","มี.ค."],["เม.ย.","พ.ค.","มิ.ย."],["ก.ค.","ส.ค.","ก.ย."],["ต.ค.","พ.ย.","ธ.ค."]];
+  let calHtml=`<div class="yr-grid">`;
+  quarters.forEach((q,qi)=>{
+    calHtml+=`<div class="yr-quarter" onclick="qtrNav(${qi})"><div class="yr-q-head"><b>${qLabels[qi]}</b></div><div class="yr-q-months">`;
+    q.forEach((m,mi)=>{
+      const dim=dimOf(yrYear,m), first=new Date(yrYear,m,1).getDay();
+      const off=first===0?6:first-1;
+      let mini=`<div class="yr-mini"><div class="yr-mini-head">${qMonths[qi][mi]}</div><div class="yr-mini-grid">`;
+      for(let d=0;d<off;d++)mini+="<span></span>";
+      for(let d=1;d<=dim;d++){
+        const iso=`${yrYear}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+        const cnt=execs.reduce((s,ex)=>s+apptsOn(iso).filter(r=>r.ex===ex.id&&r.status!=="cancelled").length,0);
+        const cls=iso===today()?"yr-today":(cnt?"yr-has":"");
+        mini+=`<span class="${cls}" onclick="event.stopPropagation();ST.day='${iso}';navTo('queue');qSwitch('day')" title="${d} ${qMonths[qi][mi]} (${cnt} นัด)">${d}</span>`;
+      }
+      mini+="</div></div>";
+      calHtml+=mini;
+    });
+    calHtml+="</div></div>";
+  });
+  calHtml+="</div>";
+  c.innerHTML=toolbar+goalsHtml+calHtml;
+}
+
+function yrGoalEdit(){
+  const ex=ST.ex!=="all"?ST.ex:(secEx[0]?.id||"");
+  const existing=secs.find(r=>r.t==="yearly"&&r.year===yrYear&&r.ex===ex);
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  openModal(`เป้าหมายปี ${yrYear+543}`,`<div class="form-grid"><label>ผู้บริหาร<select id="ygEx">${exOpt}</select></label><label>เป้าหมายปี<textarea id="ygGoals" rows="6" placeholder="1. ...\n2. ...\n3. ...">${esc(existing?.goals||"")}</textarea></label><label>หมายเหตุ<textarea id="ygNote" rows="2">${esc(existing?.note||"")}</textarea></label></div><button class="btn-pri" onclick="yrGoalSave('${existing?._id||""}')">บันทึก</button>`,{wide:true});
+}
+async function yrGoalSave(id){
+  const obj={_id:id||uuid(),t:"yearly",year:yrYear,ex:(el("ygEx")||{}).value||"",goals:(el("ygGoals")||{}).value||"",note:(el("ygNote")||{}).value||"",at:new Date().toISOString()};
+  if(!id)secs.push(obj);else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();yearlyRender(el("main"));notify("บันทึกแล้ว","ok");}
+}
+
+// ===== Quarterly View =====
+let qtrQ=Math.floor(new Date().getMonth()/3);
+function qtrNav(q){qtrQ=q;navTo("quarterly");}
+
+function quarterlyRender(c){
+  const execs=filteredExecs();
+  if(!execs.length){c.innerHTML="<p class='muted'>เพิ่มผู้บริหารก่อน</p>";return;}
+  const qLabels=["Q1 (ม.ค.–มี.ค.)","Q2 (เม.ย.–มิ.ย.)","Q3 (ก.ค.–ก.ย.)","Q4 (ต.ค.–ธ.ค.)"];
+  const qMonths=[[0,1,2],[3,4,5],[6,7,8],[9,10,11]];
+  const toolbar=`<div class="q-toolbar"><div class="q-nav"><button class="btn-icon" onclick="qtrQ=(qtrQ+3)%4;quarterlyRender(el('main'))">◀</button><b>${qLabels[qtrQ]} ${yrYear+543}</b><button class="btn-icon" onclick="qtrQ=(qtrQ+1)%4;quarterlyRender(el('main'))">▶</button></div>${canEdit()?`<button class="btn-pri btn-sm" onclick="qtrGoalEdit()">✏ เป้าหมายไตรมาส</button>`:""}</div>`;
+  // Quarter goals
+  const qg=secs.find(r=>r.t==="quarterly"&&r.year===yrYear&&r.quarter===qtrQ&&(ST.ex==="all"||r.ex===ST.ex));
+  const goalsHtml=qg?`<div class="yr-goals card-box"><h4>🎯 เป้าหมาย Q${qtrQ+1}</h4><div class="yr-goal-text">${esc(qg.goals||"").replace(/\n/g,"<br>")}</div></div>`:"";
+  // 3-month grid
+  let monthsHtml=`<div class="qtr-months">`;
+  qMonths[qtrQ].forEach(m=>{
+    const mName=MTHFULL[m];
+    const dim=dimOf(yrYear,m);
+    // Count events per exec
+    let evtRows="";
+    execs.forEach(ex=>{
+      let total=0;
+      for(let d=1;d<=dim;d++){
+        const iso=`${yrYear}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+        total+=apptsOn(iso).filter(r=>r.ex===ex.id&&r.status!=="cancelled").length;
+      }
+      evtRows+=`<div class="qtr-ex-row">${exChip(ex.id)} <small>${total} นัด</small></div>`;
+    });
+    // Notes for this month
+    const mn=secs.find(r=>r.t==="quarterly"&&r.year===yrYear&&r.quarter===qtrQ&&r.monthNote===m&&(ST.ex==="all"||r.ex===ST.ex));
+    monthsHtml+=`<div class="qtr-month card-box" onclick="ST.day='${yrYear}-${String(m+1).padStart(2,"0")}-01';navTo('queue');qSwitch('month')"><h4>${mName}</h4>${evtRows}${mn?`<p class="qtr-note">${esc(mn.note||"")}</p>`:""}${canEdit()?`<button class="btn-sec btn-sm" onclick="event.stopPropagation();qtrMonthNote(${m})">📝 จดเรื่องสำคัญ</button>`:""}</div>`;
+  });
+  monthsHtml+="</div>";
+  c.innerHTML=toolbar+goalsHtml+monthsHtml;
+}
+
+function qtrGoalEdit(){
+  const ex=ST.ex!=="all"?ST.ex:(secEx[0]?.id||"");
+  const existing=secs.find(r=>r.t==="quarterly"&&r.year===yrYear&&r.quarter===qtrQ&&r.ex===ex&&!r.monthNote&&r.monthNote!==0);
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  openModal(`เป้าหมาย Q${qtrQ+1} / ${yrYear+543}`,`<div class="form-grid"><label>ผู้บริหาร<select id="qgEx">${exOpt}</select></label><label>เป้าหมายไตรมาส<textarea id="qgGoals" rows="5" placeholder="1. ...\n2. ...">${esc(existing?.goals||"")}</textarea></label></div><button class="btn-pri" onclick="qtrGoalSave('${existing?._id||""}')">บันทึก</button>`,{wide:true});
+}
+async function qtrGoalSave(id){
+  const obj={_id:id||uuid(),t:"quarterly",year:yrYear,quarter:qtrQ,ex:(el("qgEx")||{}).value||"",goals:(el("qgGoals")||{}).value||"",at:new Date().toISOString()};
+  if(!id)secs.push(obj);else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();quarterlyRender(el("main"));notify("บันทึกแล้ว","ok");}
+}
+function qtrMonthNote(m){
+  const ex=ST.ex!=="all"?ST.ex:(secEx[0]?.id||"");
+  const existing=secs.find(r=>r.t==="quarterly"&&r.year===yrYear&&r.quarter===qtrQ&&r.monthNote===m&&r.ex===ex);
+  openModal(`จดเรื่องสำคัญ ${MTHFULL[m]}`,`<div class="form-grid"><label>เรื่องสำคัญ<textarea id="qmNote" rows="4">${esc(existing?.note||"")}</textarea></label></div><button class="btn-pri" onclick="qtrMonthNoteSave(${m},'${existing?._id||""}')">บันทึก</button>`);
+}
+async function qtrMonthNoteSave(m,id){
+  const ex=ST.ex!=="all"?ST.ex:(secEx[0]?.id||"");
+  const obj={_id:id||uuid(),t:"quarterly",year:yrYear,quarter:qtrQ,monthNote:m,ex,note:(el("qmNote")||{}).value||"",at:new Date().toISOString()};
+  if(!id)secs.push(obj);else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();quarterlyRender(el("main"));notify("บันทึกแล้ว","ok");}
+}
+// ===== Executive Planner — Enhanced Daily Plan =====
+// 3 Main Things + Today's Timeline + Mood + Reflection + Tomorrow's Note
+
+const MOODS=[
+  {k:"great",emoji:"😄",label:"ดีมาก"},
+  {k:"good",emoji:"😊",label:"ดี"},
+  {k:"okay",emoji:"😐",label:"เฉยๆ"},
+  {k:"bad",emoji:"😟",label:"ไม่ดี"},
+  {k:"terrible",emoji:"😢",label:"แย่"}
+];
+
+function dailyRender(c){
+  if(!ST.day)ST.day=today();
+  const execs=filteredExecs();
+  if(!execs.length){c.innerHTML="<p class='muted'>เพิ่มผู้บริหารก่อน</p>";return;}
+  const toolbar=`<div class="q-toolbar"><b>แผนรายวัน</b><div class="q-nav"><button class="btn-icon" onclick="ST.day=addDays(ST.day,-1);dailyRender(el('main'))">◀</button><b class="q-date" onclick="ST.day=today();dailyRender(el('main'))">${fmtDateFull(ST.day)}</b><button class="btn-icon" onclick="ST.day=addDays(ST.day,1);dailyRender(el('main'))">▶</button></div></div>`;
+
+  let body=execs.map(ex=>{
+    const dp=secs.find(r=>r.t==="daily"&&r.date===ST.day&&r.ex===ex.id);
+    const appts=apptsOn(ST.day).filter(r=>r.ex===ex.id&&r.status!=="cancelled").sort((a,b)=>(toMin(a.st)||0)-(toMin(b.st)||0));
+    return `<div class="ex-section"><div class="ex-header" style="--c:${ex.color||"#6b7a89"}">${exChip(ex.id)} <small>แผนรายวัน</small></div><div class="daily-layout">`+
+      // 3 Main Things
+      `<div class="daily-col daily-left"><div class="card-box"><h4>⭐ 3 สิ่งสำคัญวันนี้</h4>${daily3Things(dp,ex.id)}</div>`+
+      // Timeline
+      `<div class="card-box"><h4>📋 Today's Timeline</h4>${dailyTimeline(appts,dp)}</div></div>`+
+      // Right column
+      `<div class="daily-col daily-right">`+
+      // Mood
+      `<div class="card-box"><h4>💭 Today I Feel...</h4>${dailyMood(dp,ex.id)}</div>`+
+      // Reflection
+      `<div class="card-box"><h4>✨ What made me...</h4>${dailyReflection(dp,ex.id)}</div>`+
+      // Tomorrow
+      `<div class="card-box"><h4>📝 Tomorrow's Note</h4>${dailyTomorrow(dp,ex.id)}</div>`+
+      `</div></div></div>`;
+  }).join("");
+  c.innerHTML=toolbar+body;
+}
+
+function daily3Things(dp,exId){
+  const things=dp?.things||["","",""];
+  if(!canEdit()){
+    return things.filter(t=>t).map((t,i)=>`<div class="daily-thing"><span class="thing-num">${i+1}</span> ${esc(t)}</div>`).join("")||"<p class='muted'>ยังไม่ได้ตั้ง</p>";
+  }
+  return `<div class="daily-things">${[0,1,2].map(i=>`<div class="daily-thing-row"><span class="thing-num">${i+1}</span><input class="thing-input" value="${esc(things[i]||"")}" placeholder="สิ่งสำคัญที่ ${i+1}" onchange="dailySaveField('${exId}','things',${i},this.value)"></div>`).join("")}</div>`;
+}
+
+function dailyTimeline(appts,dp){
+  const hours=[];
+  for(let h=6;h<=23;h++)hours.push(h);
+  const notes=dp?.timeline||{};
+  return `<div class="timeline">${hours.map(h=>{
+    const hStr=String(h).padStart(2,"0")+":00";
+    const apt=appts.find(r=>r.st&&parseInt(r.st)===h);
+    const note=notes[h]||"";
+    const cls=apt?"tl-has":"";
+    return `<div class="tl-row ${cls}"><span class="tl-time">${hStr}</span><span class="tl-content">${apt?`${apptTypeIcon(apt.apptType||"")} ${esc(apt.title||"")}`:(note?esc(note):"")}</span></div>`;
+  }).join("")}</div>`;
+}
+
+function dailyMood(dp,exId){
+  const mood=dp?.mood||"";
+  const moodNote=dp?.moodNote||"";
+  return `<div class="mood-row">${MOODS.map(m=>`<button class="mood-btn ${mood===m.k?"active":""}" onclick="dailySaveMood('${exId}','${m.k}')" title="${m.label}">${m.emoji}</button>`).join("")}</div>${canEdit()?`<textarea class="mood-note" rows="2" placeholder="วันนี้รู้สึก..." onchange="dailySaveField('${exId}','moodNote',null,this.value)">${esc(moodNote)}</textarea>`:`<p>${esc(moodNote)}</p>`}`;
+}
+
+function dailyReflection(dp,exId){
+  const ref=dp?.reflection||{smile:"",sad:"",stressed:""};
+  if(!canEdit()){
+    return `<div class="ref-grid"><div class="ref-box"><b>😊 smile</b><p>${esc(ref.smile)}</p></div><div class="ref-box"><b>😢 sad</b><p>${esc(ref.sad)}</p></div><div class="ref-box"><b>😤 stressed</b><p>${esc(ref.stressed)}</p></div></div>`;
+  }
+  return `<div class="ref-grid"><div class="ref-box"><b>😊 smile</b><textarea rows="2" onchange="dailySaveRef('${exId}','smile',this.value)">${esc(ref.smile)}</textarea></div><div class="ref-box"><b>😢 sad</b><textarea rows="2" onchange="dailySaveRef('${exId}','sad',this.value)">${esc(ref.sad)}</textarea></div><div class="ref-box"><b>😤 stressed</b><textarea rows="2" onchange="dailySaveRef('${exId}','stressed',this.value)">${esc(ref.stressed)}</textarea></div></div>`;
+}
+
+function dailyTomorrow(dp,exId){
+  const note=dp?.tomorrow||"";
+  if(!canEdit())return `<p>${esc(note)||"<span class='muted'>—</span>"}</p>`;
+  return `<textarea rows="2" placeholder="สิ่งที่ต้องเตรียมสำหรับพรุ่งนี้..." onchange="dailySaveField('${exId}','tomorrow',null,this.value)">${esc(note)}</textarea>`;
+}
+
+// ===== Auto-save helpers =====
+function getDailyRec(exId){
+  let dp=secs.find(r=>r.t==="daily"&&r.date===ST.day&&r.ex===exId);
+  if(!dp){dp={_id:uuid(),t:"daily",date:ST.day,ex:exId,things:["","",""],mood:"",moodNote:"",reflection:{smile:"",sad:"",stressed:""},tomorrow:"",timeline:{},at:new Date().toISOString()};secs.push(dp);}
+  return dp;
+}
+async function dailySaveField(exId,field,idx,val){
+  const dp=getDailyRec(exId);
+  if(idx!==null&&idx!==undefined){if(!dp[field])dp[field]=["","",""];dp[field][idx]=val;}
+  else dp[field]=val;
+  dp.at=new Date().toISOString();
+  await putRec(dp);
+}
+async function dailySaveMood(exId,mood){
+  const dp=getDailyRec(exId);
+  dp.mood=mood; dp.at=new Date().toISOString();
+  await putRec(dp);
+  dailyRender(el("main"));
+}
+async function dailySaveRef(exId,key,val){
+  const dp=getDailyRec(exId);
+  if(!dp.reflection)dp.reflection={smile:"",sad:"",stressed:""};
+  dp.reflection[key]=val; dp.at=new Date().toISOString();
+  await putRec(dp);
+}
+// ===== Executive Planner — Habit & Mood Tracker =====
+
+const MOOD_HEARTS=["❤️","🧡","💛","💚","💙","💜","🖤","🤍"];
+let habMonth=new Date().getMonth(), habYear=new Date().getFullYear();
+
+function habitRender(c){
+  const execs=filteredExecs();
+  if(!execs.length){c.innerHTML="<p class='muted'>เพิ่มผู้บริหารก่อน</p>";return;}
+  const toolbar=`<div class="q-toolbar"><b>Habit & Mood Tracker</b><div class="q-nav"><button class="btn-icon" onclick="habNav(-1)">◀</button><b>${MTHFULL[habMonth]} ${habYear+543}</b><button class="btn-icon" onclick="habNav(1)">▶</button></div></div>`;
+  let body=execs.map(ex=>habExSection(ex)).join("");
+  c.innerHTML=toolbar+body;
+}
+function habNav(d){
+  habMonth+=d;
+  if(habMonth<0){habMonth=11;habYear--;}
+  if(habMonth>11){habMonth=0;habYear++;}
+  habitRender(el("main"));
+}
+
+function habExSection(ex){
+  const dim=dimOf(habYear,habMonth);
+  // Mood row
+  const moodData=habGetMoods(ex.id);
+  let moodRow=`<div class="hab-mood-row"><span class="hab-label">Mood</span><div class="hab-cells">`;
+  for(let d=1;d<=dim;d++){
+    const iso=`${habYear}-${String(habMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const m=moodData[iso];
+    const emoji=m?MOODS.find(x=>x.k===m)?.emoji||"":"";
+    moodRow+=`<div class="hab-cell mood-cell" onclick="habMoodClick('${ex.id}','${iso}')" title="${d} ${MTH[habMonth]}">${emoji||"·"}</div>`;
+  }
+  moodRow+=`<div class="hab-done"></div></div></div>`;
+
+  // Mood summary
+  const moodSummary=habMoodSummary(ex.id);
+
+  // Habits
+  const habits=secs.filter(r=>r.t==="habit"&&r.ex===ex.id&&r.habType==="def");
+  let habitRows=habits.map(h=>{
+    const checks=habGetChecks(h._id);
+    let done=0;
+    let cells="";
+    for(let d=1;d<=dim;d++){
+      const iso=`${habYear}-${String(habMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+      const checked=checks[iso];
+      if(checked)done++;
+      cells+=`<div class="hab-cell ${checked?"hab-checked":""}" onclick="habToggle('${h._id}','${iso}')">${checked?"✓":"·"}</div>`;
+    }
+    return `<div class="hab-habit-row"><span class="hab-label" title="${esc(h.title||"")}">${h.icon||"📌"} ${esc(h.title||"").slice(0,16)}</span><div class="hab-cells">${cells}<div class="hab-done">${done}</div></div></div>`;
+  }).join("");
+
+  return `<div class="ex-section"><div class="ex-header" style="--c:${ex.color||"#6b7a89"}">${exChip(ex.id)} <small>Habit & Mood</small></div><div class="hab-container">`+
+    // Day numbers header
+    `<div class="hab-header"><span class="hab-label"></span><div class="hab-cells">${Array.from({length:dim},(_, i)=>`<div class="hab-cell hab-day">${i+1}</div>`).join("")}<div class="hab-done">DONE</div></div></div>`+
+    moodRow+habitRows+
+    `<div class="hab-actions">${canEdit()?`<button class="btn-sec btn-sm" onclick="habAddHabit('${ex.id}')">+ เพิ่มพฤติกรรม</button>`:""}</div>`+
+    moodSummary+
+    `</div></div>`;
+}
+
+// ===== Mood data =====
+function habGetMoods(exId){
+  const out={};
+  secs.filter(r=>r.t==="daily"&&r.ex===exId&&r.mood).forEach(r=>{if(r.date)out[r.date]=r.mood;});
+  return out;
+}
+function habMoodClick(exId,iso){
+  if(!canEdit())return;
+  const opts=MOODS.map(m=>`<button class="mood-btn-lg" onclick="habSetMood('${exId}','${iso}','${m.k}')">${m.emoji} ${m.label}</button>`).join("");
+  openModal(`อารมณ์วันที่ ${fmtDate(iso)}`,`<div class="mood-picker">${opts}</div>`);
+}
+async function habSetMood(exId,iso,mood){
+  const dp=secs.find(r=>r.t==="daily"&&r.date===iso&&r.ex===exId);
+  if(dp){dp.mood=mood;dp.at=new Date().toISOString();await putRec(dp);}
+  else{const n={_id:uuid(),t:"daily",date:iso,ex:exId,mood,things:["","",""],moodNote:"",reflection:{smile:"",sad:"",stressed:""},tomorrow:"",at:new Date().toISOString()};secs.push(n);await putRec(n);}
+  closeModal();habitRender(el("main"));
+}
+
+function habMoodSummary(exId){
+  const dim=dimOf(habYear,habMonth);
+  const moods=habGetMoods(exId);
+  let counts={great:0,good:0,okay:0,bad:0,terrible:0};
+  for(let d=1;d<=dim;d++){
+    const iso=`${habYear}-${String(habMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    if(moods[iso])counts[moods[iso]]=(counts[moods[iso]]||0)+1;
+  }
+  // Monthly reflection
+  const ref=secs.find(r=>r.t==="habit"&&r.ex===exId&&r.habType==="mref"&&r.year===habYear&&r.month===habMonth);
+  return `<div class="hab-summary card-box"><div class="hab-mood-counts">${MOODS.map(m=>`<span>${m.emoji} ${counts[m.k]||0}</span>`).join("")}</div><div class="hab-ref-grid"><div class="hab-ref-box"><b>Overall, this month felt...</b>${canEdit()?`<textarea rows="2" onchange="habSaveRef('${exId}','overall',this.value)">${esc(ref?.overall||"")}</textarea>`:`<p>${esc(ref?.overall||"")}</p>`}</div><div class="hab-ref-box"><b>My happiest moments</b>${canEdit()?`<textarea rows="2" onchange="habSaveRef('${exId}','happy',this.value)">${esc(ref?.happy||"")}</textarea>`:`<p>${esc(ref?.happy||"")}</p>`}</div><div class="hab-ref-box"><b>A habit that made me feel good</b>${canEdit()?`<textarea rows="2" onchange="habSaveRef('${exId}','goodHabit',this.value)">${esc(ref?.goodHabit||"")}</textarea>`:`<p>${esc(ref?.goodHabit||"")}</p>`}</div></div></div>`;
+}
+
+async function habSaveRef(exId,key,val){
+  let ref=secs.find(r=>r.t==="habit"&&r.ex===exId&&r.habType==="mref"&&r.year===habYear&&r.month===habMonth);
+  if(!ref){ref={_id:uuid(),t:"habit",ex:exId,habType:"mref",year:habYear,month:habMonth,at:new Date().toISOString()};secs.push(ref);}
+  ref[key]=val;ref.at=new Date().toISOString();
+  await putRec(ref);
+}
+
+// ===== Habit definitions =====
+function habAddHabit(exId){
+  openModal("เพิ่มพฤติกรรม",`<div class="form-grid"><label>ชื่อ<input id="habTitle" placeholder="ดื่มน้ำ 2 ลิตร"></label><label>ไอคอน<input id="habIcon" value="📌" maxlength="2"></label></div><button class="btn-pri" onclick="habSaveHabit('${exId}')">เพิ่ม</button>`);
+}
+async function habSaveHabit(exId){
+  const obj={_id:uuid(),t:"habit",ex:exId,habType:"def",title:(el("habTitle")||{}).value||"",icon:(el("habIcon")||{}).value||"📌",at:new Date().toISOString()};
+  if(!obj.title.trim()){notify("ใส่ชื่อ","warn");return;}
+  secs.push(obj);
+  if(await putRec(obj)){closeModal();habitRender(el("main"));notify("เพิ่มแล้ว","ok");}
+}
+
+// ===== Habit checks =====
+function habGetChecks(habId){
+  const out={};
+  secs.filter(r=>r.t==="habit"&&r.habType==="check"&&r.habId===habId).forEach(r=>{if(r.date)out[r.date]=true;});
+  return out;
+}
+async function habToggle(habId,iso){
+  if(!canEdit())return;
+  const existing=secs.find(r=>r.t==="habit"&&r.habType==="check"&&r.habId===habId&&r.date===iso);
+  if(existing){
+    secs=secs.filter(x=>x._id!==existing._id);
+    await DB.collection("sec").doc(existing._id).delete();
+  }else{
+    const obj={_id:uuid(),t:"habit",habType:"check",habId,date:iso,at:new Date().toISOString()};
+    secs.push(obj);
+    await putRec(obj);
+  }
+  habitRender(el("main"));
+}
+// ===== Executive Planner — Budget + Expense Tracker (6 Jars) =====
+
+const JARS=[
+  {k:"needs",    label:"Needs (จำเป็น)",       pct:50, color:"#2f80c8"},
+  {k:"save",     label:"Save (ออม)",           pct:10, color:"#2e9e6b"},
+  {k:"invest",   label:"Invest (ลงทุน)",       pct:10, color:"#e08a1e"},
+  {k:"growth",   label:"Self-Growth (พัฒนา)",  pct:10, color:"#8a5cc7"},
+  {k:"fun",      label:"Fun & Treat (สนุก)",   pct:10, color:"#d1568f"},
+  {k:"others",   label:"Others (อื่นๆ)",       pct:10, color:"#6b7a89"}
+];
+const EXP_CATS=["ค่าจ้าง/เงินเดือน","อาหาร/เครื่องดื่ม","เดินทาง","ของใช้","Self-Care","ช้อปปิ้ง","สัตว์เลี้ยง","อื่นๆ"];
+let budMonth=new Date().getMonth(), budYear=new Date().getFullYear();
+
+function budgetRender(c){
+  const execs=filteredExecs();
+  if(!execs.length){c.innerHTML="<p class='muted'>เพิ่มผู้บริหารก่อน</p>";return;}
+  const toolbar=`<div class="q-toolbar"><b>Budget & Expense</b><div class="q-nav"><button class="btn-icon" onclick="budNav(-1)">◀</button><b>${MTHFULL[budMonth]} ${budYear+543}</b><button class="btn-icon" onclick="budNav(1)">▶</button></div></div>`;
+  let body=execs.map(ex=>budExSection(ex)).join("");
+  c.innerHTML=toolbar+body;
+}
+function budNav(d){
+  budMonth+=d;
+  if(budMonth<0){budMonth=11;budYear--;}
+  if(budMonth>11){budMonth=0;budYear++;}
+  budgetRender(el("main"));
+}
+
+function budExSection(ex){
+  const bp=secs.find(r=>r.t==="budget"&&r.ex===ex.id&&r.year===budYear&&r.month===budMonth);
+  const income=bp?.income||0;
+  const fixedCosts=bp?.fixed||[];
+  const dailyBudget=bp?.daily||[];
+  const expenses=secs.filter(r=>r.t==="expense"&&r.ex===ex.id&&r.year===budYear&&r.month===budMonth);
+
+  // 6 Jars
+  let jarsHtml=`<div class="bud-jars"><h4>6 Jars Budget</h4><div class="bud-income"><label>Monthly Income<input type="number" class="bud-num" value="${income}" onchange="budSaveIncome('${ex.id}',this.value)" ${!canEdit()?"disabled":""}></label></div><div class="jar-grid">`;
+  JARS.forEach(j=>{
+    const amt=bp?.jars?.[j.k]||(income*j.pct/100);
+    jarsHtml+=`<div class="jar-row" style="--jc:${j.color}"><span class="jar-label">${j.label}</span><span class="jar-amt">${bahtFmt(amt)}</span></div>`;
+  });
+  jarsHtml+=`</div></div>`;
+
+  // Fixed costs
+  let fixedHtml=`<div class="card-box"><h4>Fixed Cost Budget</h4><table class="bud-table"><tr><th>รายการ</th><th>จำนวน</th>${canEdit()?'<th></th>':''}</tr>`;
+  fixedCosts.forEach((f,i)=>{fixedHtml+=`<tr><td>${esc(f.name)}</td><td class="r">${bahtFmt(f.amt)}</td>${canEdit()?`<td><button class="btn-icon" onclick="budDelFixed('${ex.id}',${i})">🗑</button></td>`:''}</tr>`;});
+  const fixedTotal=fixedCosts.reduce((s,f)=>s+(+f.amt||0),0);
+  fixedHtml+=`<tr class="bud-total"><td><b>รวม</b></td><td class="r"><b>${bahtFmt(fixedTotal)}</b></td>${canEdit()?'<td></td>':''}</tr></table>${canEdit()?`<button class="btn-sec btn-sm" onclick="budAddFixed('${ex.id}')">+ เพิ่มรายจ่ายประจำ</button>`:''}
+  </div>`;
+
+  // Daily budget items
+  let dailyHtml=`<div class="card-box"><h4>Daily Budget</h4><table class="bud-table"><tr><th>รายการ</th><th>จำนวน</th>${canEdit()?'<th></th>':''}</tr>`;
+  dailyBudget.forEach((d,i)=>{dailyHtml+=`<tr><td>${esc(d.name)}</td><td class="r">${bahtFmt(d.amt)}</td>${canEdit()?`<td><button class="btn-icon" onclick="budDelDaily('${ex.id}',${i})">🗑</button></td>`:''}</tr>`;});
+  const dailyTotal=dailyBudget.reduce((s,d)=>s+(+d.amt||0),0);
+  dailyHtml+=`<tr class="bud-total"><td><b>รวม</b></td><td class="r"><b>${bahtFmt(dailyTotal)}</b></td>${canEdit()?'<td></td>':''}</tr></table>${canEdit()?`<button class="btn-sec btn-sm" onclick="budAddDaily('${ex.id}')">+ เพิ่มรายจ่ายวัน</button>`:''}
+  </div>`;
+
+  // Expense tracker
+  let expHtml=`<div class="card-box"><h4>Expense Tracker</h4><table class="bud-table exp-table"><tr><th>วัน</th><th>รายละเอียด</th>${EXP_CATS.map(c=>`<th>${c}</th>`).join("")}${canEdit()?'<th></th>':''}</tr>`;
+  expenses.sort((a,b)=>(a.day||0)-(b.day||0)).forEach(e=>{
+    expHtml+=`<tr><td>${e.day||""}</td><td>${esc(e.desc||"")}</td>${EXP_CATS.map((_,ci)=>`<td class="r">${e.cats?.[ci]?bahtFmt(e.cats[ci]):""}</td>`).join("")}${canEdit()?`<td><button class="btn-icon" onclick="budDelExp('${e._id}')">🗑</button></td>`:''}</tr>`;
+  });
+  expHtml+=`</table>${canEdit()?`<button class="btn-sec btn-sm" onclick="budAddExp('${ex.id}')">+ เพิ่มรายจ่าย</button>`:''}
+  </div>`;
+
+  // Summary
+  const expTotal=expenses.reduce((s,e)=>s+(e.cats||[]).reduce((a,v)=>a+(+v||0),0),0);
+  const balance=income-fixedTotal-expTotal;
+  let sumHtml=`<div class="card-box bud-summary"><h4>Expense Summary</h4><div class="sum-grid"><div class="sum-item"><b>Income</b><span class="sum-val">${bahtFmt(income)}</span></div><div class="sum-item"><b>Fixed Cost</b><span class="sum-val">${bahtFmt(fixedTotal)}</span></div><div class="sum-item"><b>Expense</b><span class="sum-val">${bahtFmt(expTotal)}</span></div><div class="sum-item sum-balance"><b>Balance</b><span class="sum-val ${balance<0?"sum-neg":""}">${bahtFmt(balance)}</span></div></div>`;
+  // Per category totals
+  sumHtml+=`<div class="sum-cats">${EXP_CATS.map((cat,ci)=>{
+    const catTotal=expenses.reduce((s,e)=>s+(+e.cats?.[ci]||0),0);
+    return catTotal?`<span class="sum-cat">${cat}: ${bahtFmt(catTotal)}</span>`:"";
+  }).filter(Boolean).join("")}</div></div>`;
+
+  return `<div class="ex-section"><div class="ex-header" style="--c:${ex.color||"#6b7a89"}">${exChip(ex.id)} <small>Budget</small></div><div class="bud-layout">${jarsHtml}<div class="bud-details">${fixedHtml}${dailyHtml}</div></div>${expHtml}${sumHtml}</div>`;
+}
+
+// ===== Helpers =====
+function bahtFmt(n){return(+n||0).toLocaleString("th-TH");}
+function getBudRec(exId){
+  let bp=secs.find(r=>r.t==="budget"&&r.ex===exId&&r.year===budYear&&r.month===budMonth);
+  if(!bp){bp={_id:uuid(),t:"budget",ex:exId,year:budYear,month:budMonth,income:0,jars:{},fixed:[],daily:[],at:new Date().toISOString()};secs.push(bp);}
+  return bp;
+}
+async function budSaveIncome(exId,val){
+  const bp=getBudRec(exId);
+  bp.income=+val||0;
+  // Auto-calculate jars
+  bp.jars={};JARS.forEach(j=>{bp.jars[j.k]=Math.round(bp.income*j.pct/100);});
+  bp.at=new Date().toISOString();
+  await putRec(bp);budgetRender(el("main"));
+}
+
+// Fixed costs
+function budAddFixed(exId){
+  openModal("เพิ่มรายจ่ายประจำ",`<div class="form-grid"><label>รายการ<input id="bfName" placeholder="ค่าเช่า"></label><label>จำนวน (บาท)<input type="number" id="bfAmt" placeholder="0"></label></div><button class="btn-pri" onclick="budSaveFixed('${exId}')">เพิ่ม</button>`);
+}
+async function budSaveFixed(exId){
+  const bp=getBudRec(exId);
+  if(!bp.fixed)bp.fixed=[];
+  bp.fixed.push({name:(el("bfName")||{}).value||"",amt:+(el("bfAmt")||{}).value||0});
+  bp.at=new Date().toISOString();
+  if(await putRec(bp)){closeModal();budgetRender(el("main"));notify("เพิ่มแล้ว","ok");}
+}
+async function budDelFixed(exId,i){
+  const bp=getBudRec(exId);bp.fixed.splice(i,1);bp.at=new Date().toISOString();
+  await putRec(bp);budgetRender(el("main"));
+}
+
+// Daily budget
+function budAddDaily(exId){
+  openModal("เพิ่มรายจ่ายวัน",`<div class="form-grid"><label>รายการ<input id="bdName" placeholder="อาหาร"></label><label>จำนวน (บาท)<input type="number" id="bdAmt" placeholder="0"></label></div><button class="btn-pri" onclick="budSaveDaily('${exId}')">เพิ่ม</button>`);
+}
+async function budSaveDaily(exId){
+  const bp=getBudRec(exId);
+  if(!bp.daily)bp.daily=[];
+  bp.daily.push({name:(el("bdName")||{}).value||"",amt:+(el("bdAmt")||{}).value||0});
+  bp.at=new Date().toISOString();
+  if(await putRec(bp)){closeModal();budgetRender(el("main"));notify("เพิ่มแล้ว","ok");}
+}
+async function budDelDaily(exId,i){
+  const bp=getBudRec(exId);bp.daily.splice(i,1);bp.at=new Date().toISOString();
+  await putRec(bp);budgetRender(el("main"));
+}
+
+// Expenses
+function budAddExp(exId){
+  const catInputs=EXP_CATS.map((c,i)=>`<label>${c}<input type="number" id="beC${i}" placeholder="0"></label>`).join("");
+  openModal("เพิ่มรายจ่าย",`<div class="form-grid"><label>วันที่<input type="number" id="beDay" min="1" max="31" value="${new Date().getDate()}"></label><label>รายละเอียด<input id="beDesc"></label>${catInputs}</div><button class="btn-pri" onclick="budSaveExp('${exId}')">เพิ่ม</button>`,{wide:true});
+}
+async function budSaveExp(exId){
+  const cats=EXP_CATS.map((_,i)=>+(el("beC"+i)||{}).value||0);
+  const obj={_id:uuid(),t:"expense",ex:exId,year:budYear,month:budMonth,day:+(el("beDay")||{}).value||1,desc:(el("beDesc")||{}).value||"",cats,at:new Date().toISOString()};
+  secs.push(obj);
+  if(await putRec(obj)){closeModal();budgetRender(el("main"));notify("เพิ่มแล้ว","ok");}
+}
+async function budDelExp(id){
+  const r=secs.find(x=>x._id===id);
+  if(r&&await delRec(r,"ลบรายจ่ายนี้?")){secs=secs.filter(x=>x._id!==id);budgetRender(el("main"));}
+}
+// ===== Executive Planner — Projects (20) + Notepaper (8 styles) =====
+
+const NOTE_STYLES=[
+  {k:"blank",   label:"Blank",         bg:""},
+  {k:"line",    label:"Line",          bg:"repeating-linear-gradient(transparent,transparent 27px,var(--line) 27px,var(--line) 28px)"},
+  {k:"col2",    label:"2 Column Line", bg:"linear-gradient(90deg,transparent 49.5%,var(--line) 49.5%,var(--line) 50.5%,transparent 50.5%),repeating-linear-gradient(transparent,transparent 27px,var(--line) 27px,var(--line) 28px)"},
+  {k:"grid",    label:"Grid",          bg:"repeating-linear-gradient(transparent,transparent 27px,var(--line) 27px,var(--line) 28px),repeating-linear-gradient(90deg,transparent,transparent 27px,var(--line) 27px,var(--line) 28px)"},
+  {k:"dot",     label:"Dot",           bg:"radial-gradient(circle,var(--ink-3) 1px,transparent 1px)"},
+  {k:"cornell1",label:"Cornell 01",    bg:""},
+  {k:"cornell2",label:"Cornell 02",    bg:""},
+  {k:"cornell3",label:"Cornell 03",    bg:""}
+];
+
+// ===== Projects =====
+let projView="list"; // list | detail
+let projId=null;
+
+function projectsRender(c){
+  const execs=filteredExecs();
+  if(projView==="detail"&&projId){projDetailRender(c);return;}
+  const projects=secs.filter(r=>r.t==="project"&&(ST.ex==="all"||r.ex===ST.ex)).sort((a,b)=>(a.num||0)-(b.num||0));
+  const toolbar=`<div class="q-toolbar"><b>Projects</b>${canEdit()?`<button class="btn-pri btn-sm" onclick="projNew()">+ โปรเจค</button>`:""}</div>`;
+  // Grid layout (2 columns, 10 each like reference)
+  let grid=`<div class="proj-grid">`;
+  for(let i=0;i<20;i++){
+    const p=projects[i];
+    if(p){
+      grid+=`<div class="proj-card" onclick="projOpen('${p._id}')"><span class="proj-num">${String(i+1).padStart(2,"0")}</span><span class="proj-name">${esc(p.title||"ไม่มีชื่อ")}</span></div>`;
+    }else{
+      grid+=`<div class="proj-card proj-empty" ${canEdit()?`onclick="projNewAt(${i+1})"`:""}><span class="proj-num">${String(i+1).padStart(2,"0")}</span><span class="proj-name muted">— ว่าง —</span></div>`;
+    }
+  }
+  grid+="</div>";
+  c.innerHTML=toolbar+grid;
+}
+
+function projOpen(id){projId=id;projView="detail";projectsRender(el("main"));}
+function projBack(){projId=null;projView="list";projectsRender(el("main"));}
+
+function projDetailRender(c){
+  const p=secs.find(r=>r._id===projId);
+  if(!p){projBack();return;}
+  const tasks=secs.filter(r=>r.t==="ptask"&&r.projId===projId).sort((a,b)=>(a.order||0)-(b.order||0));
+  const notes=secs.filter(r=>r.t==="pnote"&&r.projId===projId).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
+
+  let tasksHtml=`<div class="card-box"><h4>📋 Tasks</h4><table class="bud-table"><tr><th>✓</th><th>Task</th><th>Deadline</th>${canEdit()?'<th></th>':''}</tr>`;
+  tasks.forEach(t=>{
+    tasksHtml+=`<tr class="${t.done?"pt-done":""}"><td><input type="checkbox" ${t.done?"checked":""} onchange="ptToggle('${t._id}',this.checked)" ${!canEdit()?"disabled":""}></td><td>${esc(t.title||"")}</td><td>${t.deadline?fmtDate(t.deadline):""}</td>${canEdit()?`<td><button class="btn-icon" onclick="ptDel('${t._id}')">🗑</button></td>`:''}</tr>`;
+  });
+  tasksHtml+=`</table>${canEdit()?`<button class="btn-sec btn-sm" onclick="ptAdd()">+ Task</button>`:''}
+  </div>`;
+
+  let notesHtml=`<div class="card-box"><h4>📝 Notes</h4>${notes.map(n=>`<div class="pnote-item" onclick="noteOpen('${n._id}')"><small>${fmtDate(n.at)} · ${(NOTE_STYLES.find(s=>s.k===n.style)||{}).label||"Blank"}</small><p>${esc((n.content||"").slice(0,80))}${(n.content||"").length>80?"...":""}</p></div>`).join("")||"<p class='muted'>ยังไม่มี note</p>"}${canEdit()?`<button class="btn-sec btn-sm" onclick="noteNew()">+ Note</button>`:''}
+  </div>`;
+
+  c.innerHTML=`<div class="proj-detail"><div class="q-toolbar"><button class="btn-icon" onclick="projBack()">◀</button><b>Projects : ${esc(p.title||"")}</b>${canEdit()?`<button class="btn-icon" onclick="projEdit()">✏</button><button class="btn-danger btn-sm" onclick="projDel()">ลบ</button>`:""}</div><div class="proj-meta"><div class="card-box"><p><b>Start Date:</b> ${fmtDate(p.startDate)||"—"} <b>Due Date:</b> ${fmtDate(p.dueDate)||"—"}</p><p><b>Overview:</b></p><div class="proj-overview">${esc(p.overview||"").replace(/\n/g,"<br>")}</div></div></div><div class="proj-content">${tasksHtml}${notesHtml}</div></div>`;
+}
+
+// ===== Project CRUD =====
+function projNew(){projNewAt(secs.filter(r=>r.t==="project"&&(ST.ex==="all"||r.ex===ST.ex)).length+1);}
+function projNewAt(num){
+  const ex=ST.ex!=="all"?ST.ex:(secEx[0]?.id||"");
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  openModal("สร้างโปรเจค",`<div class="form-grid"><label>ผู้บริหาร<select id="pjEx">${exOpt}</select></label><label>ชื่อโปรเจค<input id="pjTitle"></label><label>วันเริ่ม<input type="date" id="pjStart"></label><label>กำหนดเสร็จ<input type="date" id="pjDue"></label><label>รายละเอียด<textarea id="pjOverview" rows="4"></textarea></label></div><button class="btn-pri" onclick="projSave('',${num})">สร้าง</button>`,{wide:true});
+}
+function projEdit(){
+  const p=secs.find(r=>r._id===projId);if(!p)return;
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${p.ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  openModal("แก้ไขโปรเจค",`<div class="form-grid"><label>ผู้บริหาร<select id="pjEx">${exOpt}</select></label><label>ชื่อ<input id="pjTitle" value="${esc(p.title||"")}"></label><label>วันเริ่ม<input type="date" id="pjStart" value="${p.startDate||""}"></label><label>กำหนดเสร็จ<input type="date" id="pjDue" value="${p.dueDate||""}"></label><label>รายละเอียด<textarea id="pjOverview" rows="4">${esc(p.overview||"")}</textarea></label></div><button class="btn-pri" onclick="projSave('${p._id}',${p.num||0})">บันทึก</button>`,{wide:true});
+}
+async function projSave(id,num){
+  const obj={_id:id||uuid(),t:"project",num,ex:(el("pjEx")||{}).value||"",title:(el("pjTitle")||{}).value||"",startDate:(el("pjStart")||{}).value||"",dueDate:(el("pjDue")||{}).value||"",overview:(el("pjOverview")||{}).value||"",at:new Date().toISOString()};
+  if(!id)secs.push(obj);else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();if(id)projId=id;projView=id?"detail":"list";projectsRender(el("main"));notify("บันทึกแล้ว","ok");}
+}
+async function projDel(){
+  const p=secs.find(r=>r._id===projId);
+  if(p&&await delRec(p,"ลบโปรเจคนี้?")){
+    // Also delete tasks and notes
+    const related=secs.filter(r=>(r.t==="ptask"||r.t==="pnote")&&r.projId===projId);
+    for(const r of related){try{await DB.collection("sec").doc(r._id).delete();}catch(e){}}
+    secs=secs.filter(x=>x._id!==projId&&!(x.projId===projId&&(x.t==="ptask"||x.t==="pnote")));
+    projBack();
+  }
+}
+
+// ===== Project Tasks =====
+function ptAdd(){
+  openModal("เพิ่ม Task",`<div class="form-grid"><label>Task<input id="ptTitle"></label><label>Deadline<input type="date" id="ptDL"></label></div><button class="btn-pri" onclick="ptSave()">เพิ่ม</button>`);
+}
+async function ptSave(){
+  const obj={_id:uuid(),t:"ptask",projId,title:(el("ptTitle")||{}).value||"",deadline:(el("ptDL")||{}).value||"",done:false,order:secs.filter(r=>r.t==="ptask"&&r.projId===projId).length,at:new Date().toISOString()};
+  secs.push(obj);
+  if(await putRec(obj)){closeModal();projDetailRender(el("main"));notify("เพิ่มแล้ว","ok");}
+}
+async function ptToggle(id,checked){
+  const t=secs.find(r=>r._id===id);if(!t)return;
+  t.done=checked;t.at=new Date().toISOString();
+  await putRec(t);projDetailRender(el("main"));
+}
+async function ptDel(id){
+  const r=secs.find(x=>x._id===id);
+  if(r){secs=secs.filter(x=>x._id!==id);await DB.collection("sec").doc(id).delete();projDetailRender(el("main"));}
+}
+
+// ===== Notepaper =====
+function noteNew(){
+  const styleOpts=NOTE_STYLES.map(s=>`<button class="note-style-btn" onclick="noteCreate('${s.k}')">${s.label}</button>`).join("");
+  openModal("เลือกรูปแบบ Note",`<div class="note-style-picker">${styleOpts}</div>`);
+}
+async function noteCreate(style){
+  const obj={_id:uuid(),t:"pnote",projId,style,content:"",at:new Date().toISOString()};
+  secs.push(obj);
+  if(await putRec(obj)){closeModal();noteOpen(obj._id);}
+}
+function noteOpen(id){
+  const n=secs.find(r=>r._id===id);if(!n)return;
+  const styleDef=NOTE_STYLES.find(s=>s.k===n.style)||NOTE_STYLES[0];
+  const isCornell=n.style?.startsWith("cornell");
+  let bodyHtml;
+  if(isCornell){
+    bodyHtml=`<div class="note-cornell"><div class="note-cornell-left"><label>Cues / Keywords</label><textarea class="note-area" id="ncCues" rows="10" ${!canEdit()?"disabled":""}>${esc(n.cues||"")}</textarea></div><div class="note-cornell-right"><label>Notes</label><textarea class="note-area" id="ncNotes" rows="10" style="${styleDef.bg?`background:${styleDef.bg};background-size:28px 28px`:""}" ${!canEdit()?"disabled":""}>${esc(n.content||"")}</textarea></div><div class="note-cornell-bottom"><label>Summary</label><textarea class="note-area" id="ncSummary" rows="3" ${!canEdit()?"disabled":""}>${esc(n.summary||"")}</textarea></div></div><button class="btn-pri" onclick="noteSaveCornell('${id}')">บันทึก</button>`;
+  }else{
+    bodyHtml=`<textarea class="note-area note-full" id="ncContent" rows="20" style="${styleDef.bg?`background:${styleDef.bg};background-size:28px 28px`:""}" ${!canEdit()?"disabled":""}>${esc(n.content||"")}</textarea><button class="btn-pri" onclick="noteSaveSimple('${id}')">บันทึก</button>${canEdit()?`<button class="btn-danger btn-sm" onclick="noteDel('${id}')">ลบ</button>`:""}`;
+  }
+  openModal(`📝 ${styleDef.label}`,bodyHtml,{wide:true});
+}
+async function noteSaveSimple(id){
+  const n=secs.find(r=>r._id===id);if(!n)return;
+  n.content=(el("ncContent")||{}).value||"";n.at=new Date().toISOString();
+  if(await putRec(n)){closeModal();projDetailRender(el("main"));notify("บันทึกแล้ว","ok");}
+}
+async function noteSaveCornell(id){
+  const n=secs.find(r=>r._id===id);if(!n)return;
+  n.cues=(el("ncCues")||{}).value||"";n.content=(el("ncNotes")||{}).value||"";n.summary=(el("ncSummary")||{}).value||"";n.at=new Date().toISOString();
+  if(await putRec(n)){closeModal();projDetailRender(el("main"));notify("บันทึกแล้ว","ok");}
+}
+async function noteDel(id){
+  const r=secs.find(x=>x._id===id);
+  if(r&&await delRec(r,"ลบ note นี้?")){secs=secs.filter(x=>x._id!==id);closeModal();projDetailRender(el("main"));}
+}
 // ===== Executive Planner — Boot =====
 
 async function boot(){
@@ -815,11 +1547,13 @@ async function boot(){
     if(r.id==="meta/secex")secEx=r.data||[];
     if(r.id==="meta/secpin")secPin=r.data||null;
   });
-  // Load sec data
+  // Load sec data (all types: appt, req, doc, trip, dir, yearly, quarterly, daily, habit, budget, expense, project, ptask, pnote)
   const {data:rows}=await SB.from("rows").select("*").eq("kind","sec").eq("uid",uid);
   secs=(rows||[]).map(r=>Object.assign({_id:r.id},r.data));
-  // Set initial day
+  // Set initial day + year/month for budget/habit
   ST.day=today();
+  ST.yr=new Date().getFullYear();
+  ST.mo=new Date().getMonth();
   // Render
   topBar(); navRender();
   if(!secPin)ST.unl=true; // no PIN set = auto unlock

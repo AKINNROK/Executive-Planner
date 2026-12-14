@@ -13,11 +13,13 @@ async function boot(){
     if(r.id==="meta/secex")secEx=r.data||[];
     if(r.id==="meta/secpin")secPin=r.data||null;
   });
-  // Load sec data
+  // Load sec data (all types: appt, req, doc, trip, dir, yearly, quarterly, daily, habit, budget, expense, project, ptask, pnote)
   const {data:rows}=await SB.from("rows").select("*").eq("kind","sec").eq("uid",uid);
   secs=(rows||[]).map(r=>Object.assign({_id:r.id},r.data));
-  // Set initial day
+  // Set initial day + year/month for budget/habit
   ST.day=today();
+  ST.yr=new Date().getFullYear();
+  ST.mo=new Date().getMonth();
   // Render
   topBar(); navRender();
   if(!secPin)ST.unl=true; // no PIN set = auto unlock

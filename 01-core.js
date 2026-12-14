@@ -37,7 +37,7 @@ const ROLES={
 const SEC_REP=[["","ไม่ซ้ำ"],["d","ทุกวัน"],["wd","ทุกวันทำงาน (จ.–ศ.)"],["w","ทุกสัปดาห์"],["m","ทุกเดือน (วันที่เดิม)"],["y","ทุกปี (วันที่เดิม)"]];
 
 // ===== Color palette for executives =====
-const SEC_COL=["#2f80c8","#2e9e6b","#e08a1e","#c94c4c","#8a5cc7","#3aa5a5","#d1568f","#6b7a89"];
+const SEC_COL=["#7A9FDC","#8BD5C3","#E8A84C","#D96B7E","#9B8FDB","#5CBDB3","#E8A0C0","#A69BBF"];
 
 // ===== Icons =====
 const ICON={
@@ -79,24 +79,26 @@ function applyTheme(){
   const night=isNight(), s=document.documentElement.style;
   document.documentElement.setAttribute("data-night",night?"1":"0");
   if(night){
-    s.setProperty("--paper","#0d1520"); s.setProperty("--card","#141e2b");
+    s.setProperty("--paper","#1a1625"); s.setProperty("--card","#231e30");
     s.setProperty("--line","rgba(255,255,255,.08)"); s.setProperty("--line-2","rgba(255,255,255,.14)");
-    s.setProperty("--ink","#e2e8f0"); s.setProperty("--ink-2","#94a3b8"); s.setProperty("--ink-3","#64748b");
-    s.setProperty("--accent","#60a5fa"); s.setProperty("--accent-2","#3b82f6"); s.setProperty("--accent-soft","rgba(96,165,250,.12)");
-    s.setProperty("--ok","#34d399"); s.setProperty("--ok-soft","rgba(52,211,153,.12)");
-    s.setProperty("--run","#fbbf24"); s.setProperty("--run-soft","rgba(251,191,36,.12)");
-    s.setProperty("--wait","#94a3b8"); s.setProperty("--wait-soft","rgba(148,163,184,.1)");
-    s.setProperty("--over","#f87171"); s.setProperty("--over-soft","rgba(248,113,113,.12)");
+    s.setProperty("--ink","#e8e4ef"); s.setProperty("--ink-2","#a89ec4"); s.setProperty("--ink-3","#6b6183");
+    s.setProperty("--accent","#b8a9e8"); s.setProperty("--accent-2","#9b8ad8"); s.setProperty("--accent-soft","rgba(184,169,232,.12)");
+    s.setProperty("--ok","#7ecba1"); s.setProperty("--ok-soft","rgba(126,203,161,.12)");
+    s.setProperty("--run","#f0c87a"); s.setProperty("--run-soft","rgba(240,200,122,.12)");
+    s.setProperty("--wait","#a89ec4"); s.setProperty("--wait-soft","rgba(168,158,196,.1)");
+    s.setProperty("--over","#e88b9a"); s.setProperty("--over-soft","rgba(232,139,154,.12)");
+    s.setProperty("--pink","#e8a0c0"); s.setProperty("--pink-soft","rgba(232,160,192,.12)");
     document.documentElement.style.colorScheme="dark";
   }else{
-    s.setProperty("--paper","#f1f5f9"); s.setProperty("--card","#ffffff");
-    s.setProperty("--line","#e2e8f0"); s.setProperty("--line-2","#cbd5e1");
-    s.setProperty("--ink","#1e293b"); s.setProperty("--ink-2","#475569"); s.setProperty("--ink-3","#94a3b8");
-    s.setProperty("--accent","#2563eb"); s.setProperty("--accent-2","#3b82f6"); s.setProperty("--accent-soft","rgba(37,99,235,.08)");
-    s.setProperty("--ok","#10b981"); s.setProperty("--ok-soft","#d1fae5");
-    s.setProperty("--run","#f59e0b"); s.setProperty("--run-soft","#fef3c7");
-    s.setProperty("--wait","#94a3b8"); s.setProperty("--wait-soft","#f1f5f9");
-    s.setProperty("--over","#ef4444"); s.setProperty("--over-soft","#fee2e2");
+    s.setProperty("--paper","#F8F5FF"); s.setProperty("--card","#ffffff");
+    s.setProperty("--line","#E8E2F0"); s.setProperty("--line-2","#D4CBDF");
+    s.setProperty("--ink","#2D2440"); s.setProperty("--ink-2","#6B5F80"); s.setProperty("--ink-3","#A69BBF");
+    s.setProperty("--accent","#7C6DC8"); s.setProperty("--accent-2","#9B8FDB"); s.setProperty("--accent-soft","rgba(124,109,200,.08)");
+    s.setProperty("--ok","#5CB88A"); s.setProperty("--ok-soft","#E5F7EE");
+    s.setProperty("--run","#E8A84C"); s.setProperty("--run-soft","#FFF5E0");
+    s.setProperty("--wait","#A69BBF"); s.setProperty("--wait-soft","#F3F0F8");
+    s.setProperty("--over","#D96B7E"); s.setProperty("--over-soft","#FDEDF0");
+    s.setProperty("--pink","#E8A0C0"); s.setProperty("--pink-soft","#FFF0F6");
     document.documentElement.style.colorScheme="light";
   }
 }
@@ -224,7 +226,7 @@ const newRec=(t,extra)=>Object.assign({_id:uuid(),t,ex:ST.ex!=="all"?ST.ex:(secE
 
 // ===== App State =====
 const ST={
-  view:"queue",   // queue | req | doc | trip | set
+  view:"queue",   // queue | req | doc | trip | set | yearly | daily | habit | budget | projects
   tab:"queue",    // current tab
   ex:"all",       // selected executive filter
   day:"",         // selected day
@@ -234,4 +236,67 @@ const ST={
   until:0,        // lockout until
   q:"",           // search query
   mini:"",        // mini calendar month
+  yr:new Date().getFullYear(),
+  mo:new Date().getMonth(),
 };
+
+// ===== Auto-Draft System (localStorage backup) =====
+const DRAFT={
+  save(key,data){try{localStorage.setItem("ep_draft_"+key,JSON.stringify({data,ts:Date.now()}));}catch(e){}},
+  load(key){try{const s=localStorage.getItem("ep_draft_"+key);if(!s)return null;const d=JSON.parse(s);if(Date.now()-d.ts>86400000)return DRAFT.clear(key),null;return d.data;}catch(e){return null;}},
+  clear(key){try{localStorage.removeItem("ep_draft_"+key);}catch(e){}},
+  clearAll(){try{Object.keys(localStorage).filter(k=>k.startsWith("ep_draft_")).forEach(k=>localStorage.removeItem(k));}catch(e){}}
+};
+// Auto-save visible form inputs every 3s
+let _draftTimer=null;
+function draftWatch(formKey){
+  if(_draftTimer)clearInterval(_draftTimer);
+  _draftTimer=setInterval(()=>{
+    const inputs=document.querySelectorAll(".dlg input,.dlg select,.dlg textarea");
+    if(!inputs.length){clearInterval(_draftTimer);return;}
+    const data={};
+    inputs.forEach(inp=>{if(inp.id)data[inp.id]=inp.type==="checkbox"?inp.checked:inp.value;});
+    DRAFT.save(formKey,data);
+  },3000);
+}
+function draftRestore(formKey){
+  const d=DRAFT.load(formKey);
+  if(!d)return false;
+  setTimeout(()=>{
+    Object.entries(d).forEach(([id,val])=>{
+      const inp=el(id);
+      if(!inp)return;
+      if(inp.type==="checkbox")inp.checked=val;
+      else inp.value=val;
+    });
+  },50);
+  return true;
+}
+
+// ===== Sticker Picker =====
+const STICKERS={
+  "📋 งาน":["📋","✅","❌","⏰","📌","🎯","💡","⚡","🔥","✨","📝","📎"],
+  "😊 อารมณ์":["😊","😄","🥰","😴","😤","🤔","💪","🙏","❤️","💜","🌟","🎉"],
+  "🏢 ออฟฟิศ":["📊","📈","💼","🖥","📞","📧","🏢","🤝","📅","🗂","💰","🏆"],
+  "🌿 ธรรมชาติ":["🌸","🌿","☀️","🌙","⭐","🌈","🍃","🌺","🦋","🌻","💐","🍀"],
+  "☕ ไลฟ์สไตล์":["☕","🧘","🏃","🎵","📚","✈️","🍽","💤","🛒","🎨","💅","🧡"]
+};
+function stickerPicker(targetId){
+  let html='<div class="sticker-wrap">';
+  for(const[cat,list]of Object.entries(STICKERS)){
+    html+=`<div class="sticker-cat"><small>${cat}</small><div class="sticker-row">${list.map(s=>`<button class="sticker-btn" onclick="insertSticker('${targetId}','${s}')">${s}</button>`).join("")}</div></div>`;
+  }
+  html+='</div>';
+  return html;
+}
+function insertSticker(targetId,emoji){
+  const inp=el(targetId);
+  if(!inp)return;
+  const pos=inp.selectionStart||inp.value.length;
+  inp.value=inp.value.slice(0,pos)+emoji+inp.value.slice(pos);
+  inp.focus();
+  inp.selectionStart=inp.selectionEnd=pos+emoji.length;
+}
+function filteredExecs(){
+  return ST.ex==="all"?secEx:secEx.filter(e=>e.id===ST.ex);
+}
