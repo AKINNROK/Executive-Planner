@@ -1,0 +1,832 @@
+// ===== Executive Planner v1.0.0 — Core Module =====
+// ระบบงานเลขานุการผู้บริหารระดับสูง · ใช้ฐานข้อมูลเดียวกับ Prime Planner
+// ข้อมูล: rows(id, uid, kind, data, updated_at) · kind="sec" · data.t = appt|req|doc|trip|dir
+const EP_VERSION="1.0.0";
+const EP_DATE="14 ธ.ค. 2026";
+const EP_NAME="Executive Planner";
+
+// ===== Constants =====
+const MTH=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const MTHFULL=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const DOW=["อา","จ","อ","พ","พฤ","ศ","ส"];
+const DOWFULL=["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
+
+// ===== Appointment Types (เฟส 1) =====
+const APPT_TYPES=[
+  {k:"meet_online", label:"ประชุมออนไลน์", icon:"🖥", desc:"Zoom / Teams / Google Meet"},
+  {k:"meet_onsite", label:"ประชุม (เดินทาง)", icon:"🚗", desc:"ต้องเดินทาง เผื่อเวลาได้"},
+  {k:"travel",      label:"เดินทาง / ทริป", icon:"✈", desc:"เดินทางไปราชการ / ดูงาน"},
+  {k:"personal",    label:"ส่วนตัว", icon:"🔒", desc:"ซ่อนรายละเอียดจากผู้ดูได้"}
+];
+const apptTypeLabel=k=>(APPT_TYPES.find(x=>x.k===k)||{}).label||k;
+const apptTypeIcon=k=>(APPT_TYPES.find(x=>x.k===k)||{}).icon||"📅";
+
+// ===== Appointment Status =====
+const APST={confirmed:["ยืนยันแล้ว","s-done"],pending:["รอตอบรับ","s-wait"],moved:["เลื่อน","s-over"],cancelled:["ยกเลิก","s-over"]};
+const RQST={new:["รอจัดคิว","s-wait"],hold:["พักไว้","s-wait"],booked:["จัดคิวแล้ว","s-done"],declined:["ปฏิเสธ/เลื่อน","s-over"]};
+const URG={high:["ด่วน","s-over"],normal:["ปกติ","s-wait"],low:["ไม่เร่ง","s-done"]};
+
+// ===== Roles =====
+const ROLES={
+  secretary: {label:"เลขานุการ", canEdit:true, canDelete:true, canExport:true, canManageExec:true},
+  assistant: {label:"ผู้ช่วยเลขา", canEdit:true, canDelete:false, canExport:true, canManageExec:false},
+  viewer:    {label:"ผู้บริหาร (ดูอย่างเดียว)", canEdit:false, canDelete:false, canExport:false, canManageExec:false}
+};
+
+// ===== Repeat patterns =====
+const SEC_REP=[["","ไม่ซ้ำ"],["d","ทุกวัน"],["wd","ทุกวันทำงาน (จ.–ศ.)"],["w","ทุกสัปดาห์"],["m","ทุกเดือน (วันที่เดิม)"],["y","ทุกปี (วันที่เดิม)"]];
+
+// ===== Color palette for executives =====
+const SEC_COL=["#2f80c8","#2e9e6b","#e08a1e","#c94c4c","#8a5cc7","#3aa5a5","#d1568f","#6b7a89"];
+
+// ===== Icons =====
+const ICON={
+  check:'<path d="M5 13l4 4 10-10"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  cal:'<rect x="3.5" y="5" width="17" height="15" rx="4.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',
+  print:'<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
+  copy:'<rect x="4" y="8" width="11" height="13" rx="2"/><path d="M9 8V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"/>',
+  export:'<path d="M12 3v12M6 9l6-6 6 6"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  users:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.3"/><path d="M3 20c0-3 2.7-5.5 6-5.5s6 2.5 6 5.5"/><path d="M17 13.5c2.3 0 4 1.7 4 3.5"/>',
+  set:'<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 15a2 2 0 1 1 0-4 1.6 1.6 0 0 0 1.6-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 11 3a2 2 0 1 1 4 0 1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 21 11a2 2 0 1 1 0 4z"/>',
+  img:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="m21 15-5-5L5 21"/>',
+  text:'<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 9h1M9 13h6M9 17h6"/>'
+};
+const svg=(p,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+
+// ===== Utilities =====
+const el=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():"id"+Date.now()+Math.random().toString(36).slice(2);
+const isoOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const today=()=>isoOf(new Date());
+const addDays=(iso,n)=>{ const d=new Date(iso+"T00:00:00"); d.setDate(d.getDate()+n); return isoOf(d); };
+const dowOf=iso=>new Date(iso+"T00:00:00").getDay();
+const dimOf=(y,m)=>new Date(y,m+1,0).getDate();
+const toMin=s=>{ const m=/^(\d{1,2}):(\d{2})/.exec(s||""); return m?(+m[1])*60+(+m[2]):null; };
+const toHM=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const fmtDate=d=>{if(!d)return"";const x=new Date(d);return x.getDate()+" "+MTH[x.getMonth()]+(x.getFullYear()!==new Date().getFullYear()?" "+(x.getFullYear()+543):"");};
+const fmtDateFull=d=>{if(!d)return"";const x=new Date(d);return DOWFULL[x.getDay()]+"ที่ "+x.getDate()+" "+MTHFULL[x.getMonth()]+" "+(x.getFullYear()+543);};
+const fmtTime=v=>/^\d{1,2}:\d{2}$/.test(v||"")?(v.length===4?"0"+v:v)+" น.":"";
+const daysTo=iso=>{const a=new Date();a.setHours(0,0,0,0);return Math.round((new Date(iso+"T00:00:00")-a)/864e5);};
+
+// ===== Theme =====
+let theme={mode:"auto"};
+try{const t=localStorage.getItem("ep-theme");if(t)theme=JSON.parse(t);}catch(e){}
+function isNight(){const h=new Date().getHours();return theme.mode==="dark"?true:theme.mode==="light"?false:(h>=18||h<6);}
+function applyTheme(){
+  const night=isNight(), s=document.documentElement.style;
+  document.documentElement.setAttribute("data-night",night?"1":"0");
+  if(night){
+    s.setProperty("--paper","#0d1520"); s.setProperty("--card","#141e2b");
+    s.setProperty("--line","rgba(255,255,255,.08)"); s.setProperty("--line-2","rgba(255,255,255,.14)");
+    s.setProperty("--ink","#e2e8f0"); s.setProperty("--ink-2","#94a3b8"); s.setProperty("--ink-3","#64748b");
+    s.setProperty("--accent","#60a5fa"); s.setProperty("--accent-2","#3b82f6"); s.setProperty("--accent-soft","rgba(96,165,250,.12)");
+    s.setProperty("--ok","#34d399"); s.setProperty("--ok-soft","rgba(52,211,153,.12)");
+    s.setProperty("--run","#fbbf24"); s.setProperty("--run-soft","rgba(251,191,36,.12)");
+    s.setProperty("--wait","#94a3b8"); s.setProperty("--wait-soft","rgba(148,163,184,.1)");
+    s.setProperty("--over","#f87171"); s.setProperty("--over-soft","rgba(248,113,113,.12)");
+    document.documentElement.style.colorScheme="dark";
+  }else{
+    s.setProperty("--paper","#f1f5f9"); s.setProperty("--card","#ffffff");
+    s.setProperty("--line","#e2e8f0"); s.setProperty("--line-2","#cbd5e1");
+    s.setProperty("--ink","#1e293b"); s.setProperty("--ink-2","#475569"); s.setProperty("--ink-3","#94a3b8");
+    s.setProperty("--accent","#2563eb"); s.setProperty("--accent-2","#3b82f6"); s.setProperty("--accent-soft","rgba(37,99,235,.08)");
+    s.setProperty("--ok","#10b981"); s.setProperty("--ok-soft","#d1fae5");
+    s.setProperty("--run","#f59e0b"); s.setProperty("--run-soft","#fef3c7");
+    s.setProperty("--wait","#94a3b8"); s.setProperty("--wait-soft","#f1f5f9");
+    s.setProperty("--over","#ef4444"); s.setProperty("--over-soft","#fee2e2");
+    document.documentElement.style.colorScheme="light";
+  }
+}
+setInterval(()=>{if(theme.mode==="auto")applyTheme();},60000);
+
+// ===== Supabase Config (anon key — ไม่ใส่ service_role ฝั่ง client) =====
+const CFG={url:"https://bakdblnqllcoltbgbwpe.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJha2RibG5xbGxjb2x0Ymdid3BlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg1MTEwMjAsImV4cCI6MjEwNDA4NzAyMH0.gUz4M0BW1c62dnwGwmFNLbGNKOXUVs--TFuvD7TSsLQ"};
+let SB=null, uid=null, userRole="secretary";
+
+// ===== Data =====
+let secs=[], secEx=[], secPin=null;
+const cache={sec:new Map(), meta:new Map()};
+
+// ===== DB Abstraction =====
+const DB={
+  collection(kind){ return {
+    doc(id){ return {
+      async set(data){
+        cache.sec.set(id,data);
+        const {error}=await SB.from("rows").upsert({id,uid,kind,data,updated_at:new Date().toISOString()});
+        if(error){cache.sec.delete(id);throw error;}
+      },
+      async delete(){
+        cache.sec.delete(id);
+        const {error}=await SB.from("rows").delete().eq("id",id).eq("uid",uid);
+        if(error)throw error;
+      }
+    };}
+  };},
+  doc(path){ const [kind,id]=path.split("/"); return {
+    async set(data){
+      cache.meta.set(id,data);
+      const {error}=await SB.from("rows").upsert({id:path,uid,kind:"meta",data,updated_at:new Date().toISOString()});
+      if(error){throw error;}
+    },
+    async get(){
+      const d=cache.meta.get(id);
+      return {exists:!!d,data:()=>d};
+    }
+  };}
+};
+
+// ===== Permission helpers =====
+const canEdit=()=>ROLES[userRole]?.canEdit!==false;
+const canDelete=()=>ROLES[userRole]?.canDelete!==false;
+const canExport=()=>ROLES[userRole]?.canExport!==false;
+const canManageExec=()=>ROLES[userRole]?.canManageExec!==false;
+
+// ===== Error handling =====
+function explainErr(e){
+  if(!e)return{title:"เกิดข้อผิดพลาด",msg:""};
+  const m=e.message||e.msg||String(e);
+  if(m.includes("JWT")||m.includes("auth"))return{title:"เซสชันหมดอายุ",msg:"กรุณาล็อกอินใหม่"};
+  if(m.includes("network")||m.includes("fetch"))return{title:"ไม่มีอินเทอร์เน็ต",msg:"ลองอีกครั้งเมื่อออนไลน์"};
+  return{title:"บันทึกไม่สำเร็จ",msg:m};
+}
+
+// ===== Recurring appointments =====
+const repTxt=r=>{ if(!r||!r.rep)return "";
+  const n=+r.repn||1, u={d:"วัน",w:"สัปดาห์",m:"เดือน",y:"ปี"};
+  const t=r.rep==="wd"?"ทุกวันทำงาน":(n>1?"ทุก "+n+" "+u[r.rep]:"ทุก"+u[r.rep]);
+  return t+(r.repend?" · ถึง "+fmtDate(r.repend):" · ไม่สิ้นสุด"); };
+
+function occursOn(r,iso){
+  if(!r.rep)return r.date===iso;
+  if(!r.date||iso<r.date)return false;
+  if(r.repend&&iso>r.repend)return false;
+  if((r.repx||[]).indexOf(iso)>=0)return false;
+  const n=Math.max(1,+r.repn||1), a=new Date(r.date+"T00:00:00"), b=new Date(iso+"T00:00:00"), dd=Math.round((b-a)/864e5);
+  if(r.rep==="d")return dd%n===0;
+  if(r.rep==="wd"){ const w=b.getDay(); return w>=1&&w<=5; }
+  if(r.rep==="w")return dd%(7*n)===0;
+  const dom=Math.min(a.getDate(),dimOf(b.getFullYear(),b.getMonth()));
+  if(r.rep==="m"){ const mm=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth(); return mm>=0&&mm%n===0&&b.getDate()===dom; }
+  if(r.rep==="y"){ const yy=b.getFullYear()-a.getFullYear(); return yy>=0&&yy%n===0&&b.getMonth()===a.getMonth()&&b.getDate()===dom; }
+  return false;
+}
+function apptsOn(iso){ return secs.filter(r=>r.t==="appt"&&occursOn(r,iso)).map(r=>r.rep?Object.assign({},r,{date:iso,_od:iso,_ser:true}):r); }
+
+// ===== Conflict detection =====
+const WH=[510,1050]; // 8:30–17:30
+function blocks(ex,iso,skip){
+  return apptsOn(iso).filter(r=>r.ex===ex&&r.status!=="cancelled"&&r.status!=="moved"&&r._id!==skip)
+    .map(r=>{const a=toMin(r.st);if(a===null)return null;const b=toMin(r.en);return{a:a-(+r.buf||0),b:b!==null?b:a+60,r};})
+    .filter(Boolean).sort((x,y)=>x.a-y.a);
+}
+function conflicts(r){
+  const a=toMin(r.st);if(a===null||r.status==="cancelled"||r.status==="moved")return[];
+  const b0=toMin(r.en),b=b0!==null?b0:a+60,a2=a-(+r.buf||0);
+  return blocks(r.ex,r.date,r._id).filter(x=>a2<x.b&&b>x.a).map(x=>x.r);
+}
+function freeSlots(ex,iso,min){
+  min=min||30;let cur=WH[0];const out=[];
+  blocks(ex,iso).forEach(x=>{if(x.a-cur>=min)out.push([cur,x.a]);cur=Math.max(cur,x.b);});
+  if(WH[1]-cur>=min)out.push([cur,WH[1]]);return out;
+}
+function suggest(ex,fromIso,dur,buf){
+  dur=dur||60;buf=buf||0;
+  for(let i=0;i<30;i++){
+    const d=addDays(fromIso,i),w=dowOf(d);
+    if(w===0||w===6||tripOn(ex,d))continue;
+    const g=freeSlots(ex,d,dur+buf).find(x=>x[1]-x[0]>=dur+buf);
+    if(g)return{date:d,st:toHM(g[0]+buf),en:toHM(g[0]+buf+dur)};
+  }return null;
+}
+const tripOn=(ex,iso)=>secs.find(r=>r.t==="trip"&&r.ex===ex&&r.status!=="cancelled"&&r.from&&r.from<=iso&&iso<=(r.to||r.from));
+
+// ===== Executive helpers =====
+const ex1=id=>secEx.find(x=>x.id===id);
+const exName=id=>{const e=ex1(id);return e?e.name:"(ไม่พบ)";};
+const exChip=id=>{const e=ex1(id);return e?`<b class="ex-chip" style="--c:${e.color||"#6b7a89"}">${esc(e.name)}</b>`:"";};
+const exOpts=()=>secEx.map(e=>[e.id,e.name]);
+
+// ===== CRUD helpers =====
+async function putRec(rec){
+  try{const id=rec._id,d=Object.assign({},rec);delete d._id;
+    await DB.collection("sec").doc(id).set(d);return true;
+  }catch(e){const x=explainErr(e);notify(x.title,"error");return false;}
+}
+async function delRec(rec,msg){
+  if(!(await confirm2((msg||"ลบรายการนี้ถาวรเลยไหมคะ?")+"<br><small>(ไม่มีถังขยะ)</small>","ลบ")))return false;
+  try{await DB.collection("sec").doc(rec._id).delete();return true;}catch(e){return false;}
+}
+const newRec=(t,extra)=>Object.assign({_id:uuid(),t,ex:ST.ex!=="all"?ST.ex:(secEx[0]&&secEx[0].id)||"",at:new Date().toISOString()},extra||{});
+
+// ===== App State =====
+const ST={
+  view:"queue",   // queue | req | doc | trip | set
+  tab:"queue",    // current tab
+  ex:"all",       // selected executive filter
+  day:"",         // selected day
+  unl:false,      // PIN unlocked
+  last:Date.now(),// last touch for auto-lock
+  fails:0,        // PIN failures
+  until:0,        // lockout until
+  q:"",           // search query
+  mini:"",        // mini calendar month
+};
+// ===== Executive Planner — Navigation + PIN + Executive Manager =====
+
+// ===== Tabs =====
+const EP_TABS=[
+  {k:"queue", label:"คิวนัดหมาย", icon:ICON.cal},
+  {k:"req",   label:"คำขอ/ประสานงาน", icon:ICON.text},
+  {k:"doc",   label:"เอกสาร", icon:ICON.text},
+  {k:"trip",  label:"เดินทาง/สั่งการ", icon:"<path d='M12 2C8 2 5 6 5 10c0 6 7 12 7 12s7-6 7-12c0-4-3-8-7-8zm0 11a3 3 0 110-6 3 3 0 010 6z'/>"},
+  {k:"set",   label:"ตั้งค่า", icon:ICON.set}
+];
+
+function navRender(){
+  const h=EP_TABS.map(t=>`<button class="nav-btn ${ST.tab===t.k?"active":""}" onclick="navTo('${t.k}')" aria-label="${t.label}">${svg(t.icon,20)}<span>${t.label}</span></button>`).join("");
+  el("nav").innerHTML=h;
+}
+function navTo(tab){
+  ST.tab=tab; ST.view=tab;
+  navRender();
+  renderMain();
+}
+
+// ===== Top bar =====
+function topBar(){
+  const exSel=secEx.length>1?`<select id="exFilter" onchange="filterEx(this.value)" class="ex-sel"><option value="all">ทุกท่าน</option>${secEx.map(e=>`<option value="${e.id}" ${ST.ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("")}</select>`:secEx.length===1?`<b class="ex-name">${esc(secEx[0].name)}</b>`:"";
+  el("topbar").innerHTML=`<div class="top-left"><span class="app-name">${EP_NAME}</span> <small class="ver">v${EP_VERSION}</small></div><div class="top-right">${exSel} <button class="btn-icon" onclick="lockApp()" title="ล็อก">${svg(ICON.lock,18)}</button></div>`;
+}
+function filterEx(v){ ST.ex=v; renderMain(); }
+
+// ===== Main render dispatcher =====
+function renderMain(){
+  const c=el("main");
+  if(!ST.unl){ pinScreen(c); return; }
+  switch(ST.tab){
+    case "queue": queueRender(c); break;
+    case "req":   reqRender(c); break;
+    case "doc":   docRender(c); break;
+    case "trip":  tripRender(c); break;
+    case "set":   setRender(c); break;
+    default: c.innerHTML="<p>เลือกเมนู</p>";
+  }
+}
+
+// ===== PIN System (SHA-256, lockout, auto-lock) =====
+async function hashPin(pin,salt){
+  const enc=new TextEncoder().encode(salt+pin);
+  const buf=await crypto.subtle.digest("SHA-256",enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+function pinScreen(c){
+  if(ST.until>Date.now()){
+    const sec=Math.ceil((ST.until-Date.now())/1000);
+    c.innerHTML=`<div class="pin-box"><h2>${svg(ICON.lock,28)} ล็อก</h2><p class="warn">ป้อนผิดเกินกำหนด · รอ ${sec} วินาที</p></div>`;
+    setTimeout(()=>renderMain(),1000); return;
+  }
+  c.innerHTML=`<div class="pin-box"><h2>${svg(ICON.lock,28)} ป้อน PIN</h2><p>เพื่อเข้าใช้งาน Executive Planner</p><div class="pin-row"><input type="password" id="pinIn" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="••••" class="pin-input"><button class="btn-pri" onclick="pinCheck()">ปลดล็อก</button></div>${!secPin?'<p class="hint">ยังไม่ตั้ง PIN — ตั้งค่าก่อน</p><button class="btn-sec" onclick="pinSetup()">ตั้ง PIN ใหม่</button>':""}</div>`;
+  setTimeout(()=>{const i=el("pinIn");if(i)i.focus();},100);
+}
+
+async function pinCheck(){
+  const v=(el("pinIn")||{}).value||"";
+  if(!secPin){notify("ยังไม่ตั้ง PIN","warn");return;}
+  const h=await hashPin(v,secPin.salt);
+  if(h===secPin.hash){
+    ST.unl=true; ST.fails=0; ST.last=Date.now();
+    topBar(); navRender(); renderMain(); notify("ปลดล็อกแล้ว","ok");
+  }else{
+    ST.fails++;
+    if(ST.fails>=5){ST.until=Date.now()+300000;ST.fails=0;notify("ป้อนผิด 5 ครั้ง · ล็อก 5 นาที","error");}
+    else notify(`PIN ไม่ถูกต้อง (${ST.fails}/5)`,"warn");
+    renderMain();
+  }
+}
+async function pinSetup(){
+  const v=prompt("ตั้ง PIN ใหม่ (4-6 หลัก):");
+  if(!v||!/^\d{4,6}$/.test(v)){notify("PIN ต้องเป็นตัวเลข 4-6 หลัก","warn");return;}
+  const v2=prompt("ยืนยัน PIN อีกครั้ง:");
+  if(v!==v2){notify("PIN ไม่ตรงกัน","warn");return;}
+  const salt=uuid().slice(0,8);
+  const hash=await hashPin(v,salt);
+  secPin={hash,salt};
+  await DB.doc("meta/secpin").set(secPin);
+  ST.unl=true; ST.last=Date.now();
+  topBar(); navRender(); renderMain();
+  notify("ตั้ง PIN เรียบร้อย","ok");
+}
+function lockApp(){ST.unl=false;renderMain();}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)lockApp();});
+setInterval(()=>{if(ST.unl&&Date.now()-ST.last>300000)lockApp();},10000);
+document.addEventListener("pointerdown",()=>{ST.last=Date.now();});
+document.addEventListener("keydown",()=>{ST.last=Date.now();});
+
+// ===== Notifications =====
+function notify(msg,type){
+  const d=document.createElement("div");
+  d.className="toast t-"+(type||"info");
+  d.textContent=msg;
+  document.body.appendChild(d);
+  setTimeout(()=>d.classList.add("show"),10);
+  setTimeout(()=>{d.classList.remove("show");setTimeout(()=>d.remove(),300);},2500);
+}
+
+// ===== Confirm dialog =====
+function confirm2(msg,okTxt){
+  return new Promise(res=>{
+    const ov=document.createElement("div");
+    ov.className="overlay";
+    ov.innerHTML=`<div class="dlg"><p>${msg}</p><div class="dlg-btns"><button class="btn-sec" id="dlgNo">ยกเลิก</button><button class="btn-danger" id="dlgYes">${okTxt||"ตกลง"}</button></div></div>`;
+    document.body.appendChild(ov);
+    el("dlgNo").onclick=()=>{ov.remove();res(false);};
+    el("dlgYes").onclick=()=>{ov.remove();res(true);};
+  });
+}
+
+// ===== Modal =====
+function openModal(title,bodyHtml,opts){
+  opts=opts||{};
+  const ov=document.createElement("div");
+  ov.className="overlay";
+  ov.id="modal-ov";
+  const w=opts.wide?"dlg dlg-wide":"dlg";
+  ov.innerHTML=`<div class="${w}"><div class="dlg-head"><h3>${title}</h3><button class="btn-icon" onclick="closeModal()">✕</button></div><div class="dlg-body">${bodyHtml}</div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector(".dlg").addEventListener("click",e=>e.stopPropagation());
+  ov.addEventListener("click",()=>closeModal());
+}
+function closeModal(){const o=el("modal-ov");if(o)o.remove();}
+
+// ===== Executive Manager =====
+function exMgrRender(){
+  if(!canManageExec()){notify("ไม่มีสิทธิ์จัดการผู้บริหาร","warn");return;}
+  const list=secEx.map((e,i)=>`<div class="ex-row"><span class="ex-chip" style="--c:${e.color||"#6b7a89"}">${esc(e.name)}</span><small>${e.pos||""}</small><button class="btn-icon" onclick="exEdit(${i})">✏</button><button class="btn-icon" onclick="exDel(${i})">🗑</button></div>`).join("")||"<p class='muted'>ยังไม่มีรายชื่อผู้บริหาร</p>";
+  openModal("จัดการผู้บริหาร",`<div class="ex-list">${list}</div><button class="btn-pri" onclick="exAdd()">+ เพิ่มผู้บริหาร</button>`,{wide:true});
+}
+function exForm(e){
+  e=e||{};
+  openModal(e.id?"แก้ไขผู้บริหาร":"เพิ่มผู้บริหาร",`<div class="form-grid"><label>ชื่อ / ตำแหน่ง<input id="exN" value="${esc(e.name||"")}" placeholder="คุณ..."></label><label>ตำแหน่ง<input id="exP" value="${esc(e.pos||"")}" placeholder="กรรมการผู้จัดการ"></label><label>สี<input type="color" id="exC" value="${e.color||SEC_COL[secEx.length%SEC_COL.length]}"></label><label>หมายเหตุ<input id="exM" value="${esc(e.memo||"")}"></label></div><button class="btn-pri" onclick="exSave('${e.id||""}')">บันทึก</button>`);
+}
+function exAdd(){exForm();}
+function exEdit(i){exForm(secEx[i]);}
+async function exSave(id){
+  const name=(el("exN")||{}).value||"";
+  if(!name.trim()){notify("กรุณาใส่ชื่อ","warn");return;}
+  const obj={name:name.trim(), pos:(el("exP")||{}).value||"", color:(el("exC")||{}).value||"#6b7a89", memo:(el("exM")||{}).value||""};
+  if(id){const idx=secEx.findIndex(x=>x.id===id);if(idx>=0)Object.assign(secEx[idx],obj);}
+  else{obj.id=uuid();secEx.push(obj);}
+  await DB.doc("meta/secex").set(secEx);
+  closeModal(); topBar(); renderMain(); notify("บันทึกแล้ว","ok");
+}
+async function exDel(i){
+  if(!await confirm2(`ลบ "${esc(secEx[i].name)}" จริงหรือไม่?`,"ลบ"))return;
+  secEx.splice(i,1);
+  await DB.doc("meta/secex").set(secEx);
+  closeModal(); topBar(); renderMain(); notify("ลบแล้ว","ok");
+}
+// ===== Executive Planner — Queue Views (Day / Week / Month) + Forms =====
+
+// ===== Sub-views =====
+let qView="day"; // day|week|month
+
+function queueRender(c){
+  if(!ST.day)ST.day=today();
+  const toolbar=`<div class="q-toolbar"><div class="q-views"><button class="chip ${qView==="day"?"active":""}" onclick="qSwitch('day')">วัน</button><button class="chip ${qView==="week"?"active":""}" onclick="qSwitch('week')">สัปดาห์</button><button class="chip ${qView==="month"?"active":""}" onclick="qSwitch('month')">เดือน</button></div><div class="q-nav"><button class="btn-icon" onclick="qNav(-1)">◀</button><b class="q-date" onclick="qToday()">${qDateLabel()}</b><button class="btn-icon" onclick="qNav(1)">▶</button></div><div class="q-actions">${canEdit()?`<button class="btn-pri btn-sm" onclick="apptNew()">+ นัดหมาย</button>`:""}<button class="btn-icon" title="พิมพ์" onclick="printDay()">${svg(ICON.print,18)}</button><button class="btn-icon" title="คัดลอก" onclick="copyDay()">${svg(ICON.copy,18)}</button><button class="btn-icon" title="ส่ง LINE" onclick="exportLine()">${svg(ICON.export,18)}</button></div></div>`;
+  let body="";
+  switch(qView){
+    case "day":   body=dayView(); break;
+    case "week":  body=weekView(); break;
+    case "month": body=monthView(); break;
+  }
+  c.innerHTML=toolbar+body;
+}
+function qSwitch(v){qView=v;renderMain();}
+function qNav(d){
+  if(qView==="day")ST.day=addDays(ST.day,d);
+  else if(qView==="week")ST.day=addDays(ST.day,d*7);
+  else{const dt=new Date(ST.day+"T00:00:00");dt.setMonth(dt.getMonth()+d);ST.day=isoOf(dt);}
+  renderMain();
+}
+function qToday(){ST.day=today();renderMain();}
+function qDateLabel(){
+  const d=new Date(ST.day+"T00:00:00");
+  if(qView==="day")return DOWFULL[d.getDay()]+"ที่ "+d.getDate()+" "+MTH[d.getMonth()]+" "+(d.getFullYear()+543);
+  if(qView==="week"){const s=weekStart(ST.day),e=addDays(s,6);return fmtDate(s)+" – "+fmtDate(e);}
+  return MTHFULL[d.getMonth()]+" "+(d.getFullYear()+543);
+}
+
+// ===== Day View =====
+function dayView(){
+  const execs=filteredExecs();
+  if(!execs.length)return "<p class='muted'>ยังไม่มีรายชื่อผู้บริหาร — เพิ่มในตั้งค่า</p>";
+  return execs.map(ex=>{
+    const appts=apptsOn(ST.day).filter(r=>r.ex===ex.id).sort((a,b)=>(toMin(a.st)||0)-(toMin(b.st)||0));
+    const rows=appts.length?appts.map(r=>apptRow(r)).join(""):"<div class='empty-slot'>— ว่าง —</div>";
+    const free=freeSlots(ex.id,ST.day);
+    const freeHtml=free.length?`<div class="free-slots">${free.map(s=>`<span class="free-chip">${toHM(s[0])}–${toHM(s[1])}</span>`).join("")}</div>`:"";
+    return `<div class="ex-section"><div class="ex-header" style="--c:${ex.color||"#6b7a89"}">${exChip(ex.id)} <small>${appts.length} รายการ</small></div>${rows}${freeHtml}</div>`;
+  }).join("");
+}
+
+function apptRow(r){
+  const st=r.st?fmtTime(r.st):"";
+  const en=r.en?fmtTime(r.en):"";
+  const time=st?(en?st+"–"+en:st):"ทั้งวัน";
+  const [stLabel,stCls]=APST[r.status]||["",""];
+  const icon=apptTypeIcon(r.apptType||"");
+  const conf=conflicts(r);
+  const warn=conf.length?`<span class="conflict-warn" title="ชนกับ ${conf.map(x=>esc(x.title||"")).join(", ")}">⚠</span>`:"";
+  const rep=r.rep?`<small class="rep-badge" title="${esc(repTxt(r))}">🔄</small>`:"";
+  const prv=r.apptType==="personal"&&userRole==="viewer";
+  const title=prv?"(ส่วนตัว)":esc(r.title||"ไม่มีหัวข้อ");
+  const sub=prv?"":(r.loc?`<small>📍 ${esc(r.loc)}</small>`:"")+(r.link?`<small>🔗 ลิงก์</small>`:"")+(r.buf?`<small>+${r.buf}นาที เผื่อเดินทาง</small>`:"");
+  return `<div class="appt-row s-${stCls}" onclick="apptDetail('${r._id}')">${warn}<div class="appt-time">${time}</div><div class="appt-info"><span class="appt-title">${icon} ${title} ${rep}</span>${sub?`<div class="appt-sub">${sub}</div>`:""}</div><span class="badge ${stCls}">${stLabel}</span></div>`;
+}
+
+// ===== Week View =====
+function weekStart(iso){
+  const d=new Date(iso+"T00:00:00"), w=d.getDay();
+  d.setDate(d.getDate()-(w===0?6:w-1)); // Mon start
+  return isoOf(d);
+}
+function weekView(){
+  const start=weekStart(ST.day);
+  const execs=filteredExecs();
+  if(!execs.length)return "<p class='muted'>เพิ่มผู้บริหารก่อน</p>";
+  const days=[];for(let i=0;i<7;i++)days.push(addDays(start,i));
+  const isT=today();
+  return `<div class="week-grid"><div class="week-header"><div class="week-corner"></div>${days.map(d=>`<div class="week-col-head ${d===isT?"today":""}">${DOW[dowOf(d)]}<br>${new Date(d+"T00:00:00").getDate()}</div>`).join("")}</div>${execs.map(ex=>`<div class="week-row"><div class="week-ex">${exChip(ex.id)}</div>${days.map(d=>{const a=apptsOn(d).filter(r=>r.ex===ex.id&&r.status!=="cancelled").sort((x,y)=>(toMin(x.st)||0)-(toMin(y.st)||0));return`<div class="week-cell ${d===isT?"today":""}" onclick="ST.day='${d}';qSwitch('day')">${a.slice(0,3).map(r=>`<div class="week-appt" style="--c:${ex.color||"#6b7a89"}" title="${esc(r.title||"")}">${r.st||""} ${esc((r.title||"").slice(0,12))}</div>`).join("")}${a.length>3?`<small>+${a.length-3}</small>`:""}</div>`;}).join("")}</div>`).join("")}</div>`;
+}
+
+// ===== Month View =====
+function monthView(){
+  const d=new Date(ST.day+"T00:00:00"), y=d.getFullYear(), m=d.getMonth();
+  const dim=dimOf(y,m), first=new Date(y,m,1).getDay();
+  const off=first===0?6:first-1; // Mon-start offset
+  const isT=today();
+  const execs=filteredExecs();
+  let cells="";
+  for(let i=0;i<off;i++)cells+="<div class='m-cell empty'></div>";
+  for(let dd=1;dd<=dim;dd++){
+    const iso=`${y}-${String(m+1).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
+    const cnt=execs.reduce((s,ex)=>s+apptsOn(iso).filter(r=>r.ex===ex.id&&r.status!=="cancelled").length,0);
+    cells+=`<div class="m-cell ${iso===isT?"today":""}" onclick="ST.day='${iso}';qSwitch('day')"><span class="m-day">${dd}</span>${cnt?`<span class="m-cnt">${cnt}</span>`:""}</div>`;
+  }
+  return `<div class="month-grid"><div class="m-header">${["จ","อ","พ","พฤ","ศ","ส","อา"].map(x=>`<div class="m-hd">${x}</div>`).join("")}</div><div class="m-body">${cells}</div></div>`;
+}
+
+// ===== Filtered execs =====
+function filteredExecs(){return ST.ex==="all"?secEx:secEx.filter(e=>e.id===ST.ex);}
+
+// ===== Appointment Form =====
+function apptNew(){
+  const r=newRec("appt",{date:ST.day,st:"09:00",en:"10:00",status:"pending",apptType:"meet_online"});
+  apptForm(r,true);
+}
+function apptDetail(id){
+  const r=secs.find(x=>x._id===id);
+  if(!r)return;
+  if(canEdit())apptForm(r,false);
+  else apptView(r);
+}
+function apptView(r){
+  const h=`<div class="detail-view"><p><b>${apptTypeIcon(r.apptType)} ${esc(r.title||"")}</b></p><p>${fmtDate(r.date)} ${fmtTime(r.st)}–${fmtTime(r.en)}</p><p>ผู้บริหาร: ${exName(r.ex)}</p><p>สถานะ: ${(APST[r.status]||[""])[0]}</p>${r.loc?`<p>📍 ${esc(r.loc)}</p>`:""}${r.link?`<p>🔗 <a href="${esc(r.link)}" target="_blank">ลิงก์ประชุม</a></p>`:""}${r.note?`<p>${esc(r.note)}</p>`:""}${r.rep?`<p>🔄 ${esc(repTxt(r))}</p>`:""}</div>`;
+  openModal("รายละเอียดนัดหมาย",h);
+}
+
+function apptForm(r,isNew){
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${r.ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  const typeOpt=APPT_TYPES.map(t=>`<option value="${t.k}" ${r.apptType===t.k?"selected":""}>${t.icon} ${t.label}</option>`).join("");
+  const stOpt=Object.entries(APST).map(([k,v])=>`<option value="${k}" ${r.status===k?"selected":""}>${v[0]}</option>`).join("");
+  const repOpt=SEC_REP.map(([k,v])=>`<option value="${k}" ${(r.rep||"")===k?"selected":""}>${v}</option>`).join("");
+  const h=`<div class="form-grid"><label>ผู้บริหาร<select id="fEx">${exOpt}</select></label><label>ประเภท<select id="fType">${typeOpt}</select></label><label>หัวข้อ<input id="fTitle" value="${esc(r.title||"")}" placeholder="ประชุม..."></label><label>วันที่<input type="date" id="fDate" value="${r.date||ST.day}"></label><label>เวลาเริ่ม<input type="time" id="fSt" value="${r.st||""}"></label><label>เวลาสิ้นสุด<input type="time" id="fEn" value="${r.en||""}"></label><label>สถานที่<input id="fLoc" value="${esc(r.loc||"")}"></label><label>ลิงก์ Zoom/Teams<input id="fLink" value="${esc(r.link||"")}" placeholder="https://..."></label><label>เผื่อเวลาเดินทาง (นาที)<input type="number" id="fBuf" value="${r.buf||0}" min="0" step="15"></label><label>สถานะ<select id="fSt2">${stOpt}</select></label><label>ผู้เข้าร่วม<input id="fPart" value="${esc(r.participants||"")}" placeholder="คั่นด้วย ,"></label><label>ซ้ำ<select id="fRep">${repOpt}</select></label><label>ซ้ำทุก N<input type="number" id="fRepN" value="${r.repn||1}" min="1"></label><label>สิ้นสุดซ้ำ<input type="date" id="fRepEnd" value="${r.repend||""}"></label><label>หมายเหตุ<textarea id="fNote" rows="2">${esc(r.note||"")}</textarea></label></div><div class="form-actions"><button class="btn-pri" onclick="apptSave('${r._id}',${isNew})">${isNew?"สร้าง":"บันทึก"}</button>${!isNew&&canDelete()?`<button class="btn-danger" onclick="apptDel('${r._id}')">ลบ</button>`:""}<button class="btn-sec" onclick="closeModal()">ยกเลิก</button></div><div id="fConflict"></div>`;
+  openModal(isNew?"สร้างนัดหมาย":"แก้ไขนัดหมาย",h,{wide:true});
+  // Live conflict check
+  ["fEx","fDate","fSt","fEn","fBuf"].forEach(id=>{const e=el(id);if(e)e.addEventListener("change",()=>liveConflict(r._id));});
+}
+
+function liveConflict(skip){
+  const test={ex:(el("fEx")||{}).value,date:(el("fDate")||{}).value,st:(el("fSt")||{}).value,en:(el("fEn")||{}).value,buf:+(el("fBuf")||{}).value||0,_id:skip,status:"confirmed"};
+  const conf=conflicts(test);
+  const box=el("fConflict");
+  if(box)box.innerHTML=conf.length?`<div class="warn">⚠ ชนกับ: ${conf.map(c=>esc(c.title||"")).join(", ")}</div>`:"";
+}
+
+async function apptSave(id,isNew){
+  const obj={
+    _id:id, t:"appt",
+    ex:(el("fEx")||{}).value||"",
+    apptType:(el("fType")||{}).value||"meet_online",
+    title:(el("fTitle")||{}).value||"",
+    date:(el("fDate")||{}).value||"",
+    st:(el("fSt")||{}).value||"",
+    en:(el("fEn")||{}).value||"",
+    loc:(el("fLoc")||{}).value||"",
+    link:(el("fLink")||{}).value||"",
+    buf:+(el("fBuf")||{}).value||0,
+    status:(el("fSt2")||{}).value||"pending",
+    participants:(el("fPart")||{}).value||"",
+    rep:(el("fRep")||{}).value||"",
+    repn:+(el("fRepN")||{}).value||1,
+    repend:(el("fRepEnd")||{}).value||"",
+    note:(el("fNote")||{}).value||"",
+    at:new Date().toISOString()
+  };
+  if(!obj.title.trim()){notify("ใส่หัวข้อ","warn");return;}
+  if(!obj.date){notify("ใส่วันที่","warn");return;}
+  if(isNew)secs.push(obj);
+  else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();renderMain();notify(isNew?"สร้างแล้ว":"บันทึกแล้ว","ok");}
+}
+async function apptDel(id){
+  const r=secs.find(x=>x._id===id);
+  if(r&&await delRec(r)){
+    secs=secs.filter(x=>x._id!==id);
+    closeModal();renderMain();
+  }
+}
+// ===== Executive Planner — Requests, Documents, Trips & Directives =====
+
+// ===== Requests Tab =====
+function reqRender(c){
+  const execs=filteredExecs();
+  const reqs=secs.filter(r=>r.t==="req"&&(ST.ex==="all"||r.ex===ST.ex)).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
+  const toolbar=`<div class="q-toolbar"><b>คำขอ / ประสานงาน</b>${canEdit()?`<button class="btn-pri btn-sm" onclick="reqNew()">+ คำขอใหม่</button>`:""}</div>`;
+  const rows=reqs.length?reqs.map(r=>{
+    const [stL,stC]=RQST[r.rstatus]||["",""];
+    const [urgL,urgC]=URG[r.urg]||["",""];
+    return `<div class="appt-row s-${stC}" onclick="reqEdit('${r._id}')"><div class="appt-info"><span class="appt-title">${exChip(r.ex)} ${esc(r.title||"ไม่มีหัวข้อ")}</span><div class="appt-sub"><small>${fmtDate(r.at)}</small> <span class="badge ${urgC}">${urgL}</span></div></div><span class="badge ${stC}">${stL}</span></div>`;
+  }).join(""):"<p class='muted'>ยังไม่มีคำขอ</p>";
+  c.innerHTML=toolbar+rows;
+}
+function reqNew(){
+  const r=newRec("req",{rstatus:"new",urg:"normal"});
+  reqForm(r,true);
+}
+function reqEdit(id){
+  const r=secs.find(x=>x._id===id);
+  if(r)reqForm(r,false);
+}
+function reqForm(r,isNew){
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${r.ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  const stOpt=Object.entries(RQST).map(([k,v])=>`<option value="${k}" ${(r.rstatus||"new")===k?"selected":""}>${v[0]}</option>`).join("");
+  const urgOpt=Object.entries(URG).map(([k,v])=>`<option value="${k}" ${(r.urg||"normal")===k?"selected":""}>${v[0]}</option>`).join("");
+  openModal(isNew?"คำขอใหม่":"แก้ไขคำขอ",`<div class="form-grid"><label>ผู้บริหาร<select id="rEx">${exOpt}</select></label><label>หัวข้อ<input id="rTitle" value="${esc(r.title||"")}"></label><label>รายละเอียด<textarea id="rDesc" rows="3">${esc(r.desc||"")}</textarea></label><label>ผู้ขอ<input id="rFrom" value="${esc(r.from||"")}"></label><label>ความเร่งด่วน<select id="rUrg">${urgOpt}</select></label><label>สถานะ<select id="rSt">${stOpt}</select></label><label>หมายเหตุ<textarea id="rNote" rows="2">${esc(r.note||"")}</textarea></label></div><div class="form-actions"><button class="btn-pri" onclick="reqSave('${r._id}',${isNew})">${isNew?"สร้าง":"บันทึก"}</button>${!isNew&&canDelete()?`<button class="btn-danger" onclick="reqDel('${r._id}')">ลบ</button>`:""}<button class="btn-sec" onclick="closeModal()">ยกเลิก</button></div>`,{wide:true});
+}
+async function reqSave(id,isNew){
+  const obj={_id:id,t:"req",ex:(el("rEx")||{}).value||"",title:(el("rTitle")||{}).value||"",desc:(el("rDesc")||{}).value||"",from:(el("rFrom")||{}).value||"",urg:(el("rUrg")||{}).value||"normal",rstatus:(el("rSt")||{}).value||"new",note:(el("rNote")||{}).value||"",at:new Date().toISOString()};
+  if(!obj.title.trim()){notify("ใส่หัวข้อ","warn");return;}
+  if(isNew)secs.push(obj);else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();renderMain();notify(isNew?"สร้างแล้ว":"บันทึกแล้ว","ok");}
+}
+async function reqDel(id){
+  const r=secs.find(x=>x._id===id);if(r&&await delRec(r)){secs=secs.filter(x=>x._id!==id);closeModal();renderMain();}
+}
+
+// ===== Documents Tab =====
+function docRender(c){
+  const docs=secs.filter(r=>r.t==="doc"&&(ST.ex==="all"||r.ex===ST.ex)).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
+  const toolbar=`<div class="q-toolbar"><b>เอกสารรอเสนอ / ลงนาม</b>${canEdit()?`<button class="btn-pri btn-sm" onclick="docNew()">+ เอกสาร</button>`:""}</div>`;
+  const rows=docs.length?docs.map(r=>{
+    const done=r.signed?"s-done":"s-wait";
+    return `<div class="appt-row ${done}" onclick="docEdit('${r._id}')"><div class="appt-info"><span class="appt-title">${exChip(r.ex)} ${esc(r.title||"")}</span><div class="appt-sub"><small>${fmtDate(r.at)} ${r.deadline?"· กำหนด "+fmtDate(r.deadline):""}</small></div></div><span class="badge ${done}">${r.signed?"ลงนามแล้ว":"รอลงนาม"}</span></div>`;
+  }).join(""):"<p class='muted'>ไม่มีเอกสารรอ</p>";
+  c.innerHTML=toolbar+rows;
+}
+function docNew(){
+  const r=newRec("doc",{signed:false});docForm(r,true);
+}
+function docEdit(id){const r=secs.find(x=>x._id===id);if(r)docForm(r,false);}
+function docForm(r,isNew){
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${r.ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  openModal(isNew?"เพิ่มเอกสาร":"แก้ไขเอกสาร",`<div class="form-grid"><label>ผู้บริหาร<select id="dEx">${exOpt}</select></label><label>ชื่อเอกสาร<input id="dTitle" value="${esc(r.title||"")}"></label><label>รายละเอียด<textarea id="dDesc" rows="2">${esc(r.desc||"")}</textarea></label><label>กำหนดส่ง<input type="date" id="dDL" value="${r.deadline||""}"></label><label>ลงนามแล้ว<select id="dSigned"><option value="0" ${!r.signed?"selected":""}>ยัง</option><option value="1" ${r.signed?"selected":""}>แล้ว</option></select></label><label>หมายเหตุ<textarea id="dNote" rows="2">${esc(r.note||"")}</textarea></label></div><div class="form-actions"><button class="btn-pri" onclick="docSave('${r._id}',${isNew})">${isNew?"สร้าง":"บันทึก"}</button>${!isNew&&canDelete()?`<button class="btn-danger" onclick="docDel('${r._id}')">ลบ</button>`:""}<button class="btn-sec" onclick="closeModal()">ยกเลิก</button></div>`,{wide:true});
+}
+async function docSave(id,isNew){
+  const obj={_id:id,t:"doc",ex:(el("dEx")||{}).value||"",title:(el("dTitle")||{}).value||"",desc:(el("dDesc")||{}).value||"",deadline:(el("dDL")||{}).value||"",signed:(el("dSigned")||{}).value==="1",note:(el("dNote")||{}).value||"",at:new Date().toISOString()};
+  if(isNew)secs.push(obj);else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();renderMain();notify("บันทึกแล้ว","ok");}
+}
+async function docDel(id){const r=secs.find(x=>x._id===id);if(r&&await delRec(r)){secs=secs.filter(x=>x._id!==id);closeModal();renderMain();}}
+
+// ===== Trips & Directives =====
+function tripRender(c){
+  const trips=secs.filter(r=>(r.t==="trip"||r.t==="dir")&&(ST.ex==="all"||r.ex===ST.ex)).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
+  const toolbar=`<div class="q-toolbar"><b>เดินทาง / สั่งการ</b>${canEdit()?`<button class="btn-pri btn-sm" onclick="tripNew()">+ เดินทาง</button><button class="btn-pri btn-sm" onclick="dirNew()">+ สั่งการ</button>`:""}</div>`;
+  const rows=trips.length?trips.map(r=>{
+    if(r.t==="trip"){
+      const done=r.status==="done"?"s-done":"s-wait";
+      return `<div class="appt-row ${done}" onclick="tripEdit('${r._id}')"><div class="appt-info"><span class="appt-title">✈ ${exChip(r.ex)} ${esc(r.title||"")}</span><div class="appt-sub"><small>${fmtDate(r.from)}–${fmtDate(r.to)}</small></div></div><span class="badge ${done}">${r.status==="done"?"เสร็จ":"กำลังดำเนินการ"}</span></div>`;
+    }else{
+      const done=r.done?"s-done":"s-wait";
+      return `<div class="appt-row ${done}" onclick="dirEdit('${r._id}')"><div class="appt-info"><span class="appt-title">📋 ${exChip(r.ex)} ${esc(r.title||"")}</span><div class="appt-sub"><small>${fmtDate(r.at)} ${r.deadline?"· กำหนด "+fmtDate(r.deadline):""}</small></div></div><span class="badge ${done}">${r.done?"เสร็จ":"รอดำเนินการ"}</span></div>`;
+    }
+  }).join(""):"<p class='muted'>ไม่มีรายการ</p>";
+  c.innerHTML=toolbar+rows;
+}
+
+// Trip form
+function tripNew(){const r=newRec("trip",{status:"active",from:today()});tripForm(r,true);}
+function tripEdit(id){const r=secs.find(x=>x._id===id);if(r)tripForm(r,false);}
+function tripForm(r,isNew){
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${r.ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  openModal(isNew?"เพิ่มทริป":"แก้ไขทริป",`<div class="form-grid"><label>ผู้บริหาร<select id="tEx">${exOpt}</select></label><label>หัวข้อ<input id="tTitle" value="${esc(r.title||"")}"></label><label>จาก<input type="date" id="tFrom" value="${r.from||""}"></label><label>ถึง<input type="date" id="tTo" value="${r.to||""}"></label><label>สถานที่<input id="tLoc" value="${esc(r.loc||"")}"></label><label>สถานะ<select id="tSt"><option value="active" ${r.status!=="done"?"selected":""}>กำลังดำเนินการ</option><option value="done" ${r.status==="done"?"selected":""}>เสร็จ</option></select></label><label>หมายเหตุ<textarea id="tNote" rows="2">${esc(r.note||"")}</textarea></label></div><div class="form-actions"><button class="btn-pri" onclick="tripSave('${r._id}',${isNew})">${isNew?"สร้าง":"บันทึก"}</button>${!isNew&&canDelete()?`<button class="btn-danger" onclick="tripDel('${r._id}')">ลบ</button>`:""}<button class="btn-sec" onclick="closeModal()">ยกเลิก</button></div>`,{wide:true});
+}
+async function tripSave(id,isNew){
+  const obj={_id:id,t:"trip",ex:(el("tEx")||{}).value||"",title:(el("tTitle")||{}).value||"",from:(el("tFrom")||{}).value||"",to:(el("tTo")||{}).value||"",loc:(el("tLoc")||{}).value||"",status:(el("tSt")||{}).value||"active",note:(el("tNote")||{}).value||"",at:new Date().toISOString()};
+  if(isNew)secs.push(obj);else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();renderMain();notify("บันทึกแล้ว","ok");}
+}
+async function tripDel(id){const r=secs.find(x=>x._id===id);if(r&&await delRec(r)){secs=secs.filter(x=>x._id!==id);closeModal();renderMain();}}
+
+// Directive form
+function dirNew(){const r=newRec("dir",{done:false});dirForm(r,true);}
+function dirEdit(id){const r=secs.find(x=>x._id===id);if(r)dirForm(r,false);}
+function dirForm(r,isNew){
+  const exOpt=secEx.map(e=>`<option value="${e.id}" ${r.ex===e.id?"selected":""}>${esc(e.name)}</option>`).join("");
+  openModal(isNew?"เพิ่มสั่งการ":"แก้ไขสั่งการ",`<div class="form-grid"><label>ผู้บริหาร<select id="drEx">${exOpt}</select></label><label>หัวข้อ<input id="drTitle" value="${esc(r.title||"")}"></label><label>รายละเอียด<textarea id="drDesc" rows="2">${esc(r.desc||"")}</textarea></label><label>กำหนดเสร็จ<input type="date" id="drDL" value="${r.deadline||""}"></label><label>ผู้รับผิดชอบ<input id="drOwner" value="${esc(r.owner||"")}"></label><label>เสร็จแล้ว<select id="drDone"><option value="0" ${!r.done?"selected":""}>ยัง</option><option value="1" ${r.done?"selected":""}>เสร็จ</option></select></label><label>หมายเหตุ<textarea id="drNote" rows="2">${esc(r.note||"")}</textarea></label></div><div class="form-actions"><button class="btn-pri" onclick="dirSave('${r._id}',${isNew})">${isNew?"สร้าง":"บันทึก"}</button>${!isNew&&canDelete()?`<button class="btn-danger" onclick="dirDel('${r._id}')">ลบ</button>`:""}<button class="btn-sec" onclick="closeModal()">ยกเลิก</button></div>`,{wide:true});
+}
+async function dirSave(id,isNew){
+  const obj={_id:id,t:"dir",ex:(el("drEx")||{}).value||"",title:(el("drTitle")||{}).value||"",desc:(el("drDesc")||{}).value||"",deadline:(el("drDL")||{}).value||"",owner:(el("drOwner")||{}).value||"",done:(el("drDone")||{}).value==="1",note:(el("drNote")||{}).value||"",at:new Date().toISOString()};
+  if(isNew)secs.push(obj);else{const i=secs.findIndex(x=>x._id===id);if(i>=0)secs[i]=obj;}
+  if(await putRec(obj)){closeModal();renderMain();notify("บันทึกแล้ว","ok");}
+}
+async function dirDel(id){const r=secs.find(x=>x._id===id);if(r&&await delRec(r)){secs=secs.filter(x=>x._id!==id);closeModal();renderMain();}}
+// ===== Executive Planner — Export (LINE, Clipboard, Print, Image Card) =====
+
+// ===== Copy schedule to clipboard =====
+function copyDay(){
+  const execs=filteredExecs();
+  const lines=[fmtDateFull(ST.day),""];
+  execs.forEach(ex=>{
+    const appts=apptsOn(ST.day).filter(r=>r.ex===ex.id&&r.status!=="cancelled").sort((a,b)=>(toMin(a.st)||0)-(toMin(b.st)||0));
+    lines.push(`📌 ${ex.name}`);
+    if(!appts.length){lines.push("  — ว่าง —");lines.push("");return;}
+    appts.forEach(r=>{
+      const time=r.st?(r.en?r.st+"–"+r.en:r.st):"ทั้งวัน";
+      lines.push(`  ${time} ${apptTypeIcon(r.apptType||"")} ${r.title||""}`);
+      if(r.loc)lines.push(`    📍 ${r.loc}`);
+      if(r.link)lines.push(`    🔗 ${r.link}`);
+    });
+    lines.push("");
+  });
+  lines.push(`— Executive Planner v${EP_VERSION}`);
+  const text=lines.join("\n");
+  navigator.clipboard.writeText(text).then(()=>notify("คัดลอกแล้ว","ok")).catch(()=>{
+    // fallback
+    const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();notify("คัดลอกแล้ว","ok");
+  });
+}
+
+// ===== Export LINE message =====
+function exportLine(){
+  const execs=filteredExecs();
+  const lines=["📅 "+fmtDateFull(ST.day),""];
+  execs.forEach(ex=>{
+    const appts=apptsOn(ST.day).filter(r=>r.ex===ex.id&&r.status!=="cancelled").sort((a,b)=>(toMin(a.st)||0)-(toMin(b.st)||0));
+    lines.push(`👤 ${ex.name}`);
+    appts.forEach(r=>{
+      const time=r.st?(r.en?r.st+"–"+r.en:r.st):"ทั้งวัน";
+      const icon=apptTypeIcon(r.apptType||"");
+      const st=(APST[r.status]||[""])[0];
+      lines.push(`${icon} ${time} ${r.title||""} [${st}]`);
+    });
+    if(!appts.length)lines.push("  ว่าง");
+    lines.push("");
+  });
+  const text=lines.join("\n");
+  // Try Web Share API first (works on iPad)
+  if(navigator.share){
+    navigator.share({text}).catch(()=>{});
+  }else{
+    navigator.clipboard.writeText(text).then(()=>notify("คัดลอกสำหรับ LINE แล้ว","ok")).catch(()=>notify("ไม่สามารถคัดลอก","error"));
+  }
+}
+
+// ===== Export image card (canvas → share) =====
+async function exportCard(){
+  const execs=filteredExecs();
+  const W=800, PAD=32, LH=28;
+  let H=PAD*2+50;
+  execs.forEach(ex=>{
+    const appts=apptsOn(ST.day).filter(r=>r.ex===ex.id&&r.status!=="cancelled");
+    H+=40+Math.max(1,appts.length)*LH+20;
+  });
+  const canvas=document.createElement("canvas");
+  canvas.width=W; canvas.height=H;
+  const ctx=canvas.getContext("2d");
+  // BG
+  ctx.fillStyle=isNight()?"#0d1520":"#f8fafc"; ctx.fillRect(0,0,W,H);
+  // Title
+  ctx.fillStyle=isNight()?"#e2e8f0":"#1e293b";
+  ctx.font="bold 22px sans-serif";
+  ctx.fillText("📅 "+fmtDateFull(ST.day),PAD,PAD+24);
+  let y=PAD+60;
+  execs.forEach(ex=>{
+    ctx.fillStyle=ex.color||"#6b7a89";
+    ctx.font="bold 16px sans-serif";
+    ctx.fillText("👤 "+ex.name,PAD,y); y+=8;
+    const appts=apptsOn(ST.day).filter(r=>r.ex===ex.id&&r.status!=="cancelled").sort((a,b)=>(toMin(a.st)||0)-(toMin(b.st)||0));
+    ctx.font="14px sans-serif";
+    ctx.fillStyle=isNight()?"#cbd5e1":"#334155";
+    if(!appts.length){ctx.fillText("  — ว่าง —",PAD+16,y+LH);y+=LH;}
+    appts.forEach(r=>{
+      const time=r.st?(r.en?r.st+"–"+r.en:r.st):"ทั้งวัน";
+      ctx.fillText(`${apptTypeIcon(r.apptType||"")} ${time}  ${r.title||""}`,PAD+16,y+LH);
+      y+=LH;
+    });
+    y+=20;
+  });
+  // Footer
+  ctx.fillStyle=isNight()?"#475569":"#94a3b8";
+  ctx.font="11px sans-serif";
+  ctx.fillText(`Executive Planner v${EP_VERSION}`,PAD,H-PAD);
+  // Share / download
+  canvas.toBlob(blob=>{
+    if(!blob)return;
+    const file=new File([blob],"schedule-"+ST.day+".png",{type:"image/png"});
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:"ตารางนัดหมาย "+fmtDate(ST.day)}).catch(()=>{});
+    }else{
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;a.click();
+      notify("ดาวน์โหลดรูปแล้ว","ok");
+    }
+  },"image/png");
+}
+
+// ===== Print =====
+function printDay(){
+  const execs=filteredExecs();
+  let html=`<style>@page{size:A4 portrait;margin:15mm}body{font:12px/1.5 sans-serif}table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f1f5f9}.ex-h{font-size:14px;font-weight:bold;margin:12px 0 4px;color:#1e293b}.hdr{font-size:16px;text-align:center;margin-bottom:8px}</style>`;
+  html+=`<div class="hdr">📅 ${fmtDateFull(ST.day)}</div>`;
+  execs.forEach(ex=>{
+    const appts=apptsOn(ST.day).filter(r=>r.ex===ex.id&&r.status!=="cancelled").sort((a,b)=>(toMin(a.st)||0)-(toMin(b.st)||0));
+    html+=`<div class="ex-h" style="color:${ex.color||"#333"}">${esc(ex.name)}</div>`;
+    if(!appts.length){html+="<p>— ว่าง —</p>";return;}
+    html+="<table><tr><th>เวลา</th><th>หัวข้อ</th><th>สถานที่</th><th>สถานะ</th></tr>";
+    appts.forEach(r=>{
+      const time=r.st?(r.en?r.st+"–"+r.en:r.st):"ทั้งวัน";
+      html+=`<tr><td>${time}</td><td>${apptTypeIcon(r.apptType||"")} ${esc(r.title||"")}</td><td>${esc(r.loc||"")}</td><td>${(APST[r.status]||[""])[0]}</td></tr>`;
+    });
+    html+="</table>";
+  });
+  // Documents
+  const docs=secs.filter(r=>r.t==="doc"&&!r.signed&&(ST.ex==="all"||execs.some(e=>e.id===r.ex)));
+  if(docs.length){
+    html+="<div class='ex-h'>📄 เอกสารรอลงนาม</div><ul>";
+    docs.forEach(r=>html+=`<li>${exName(r.ex)}: ${esc(r.title||"")}${r.deadline?" (กำหนด "+fmtDate(r.deadline)+")":""}</li>`);
+    html+="</ul>";
+  }
+  html+=`<p style="text-align:right;font-size:10px;color:#999">Executive Planner v${EP_VERSION} · พิมพ์เมื่อ ${new Date().toLocaleString("th-TH")}</p>`;
+  const w=window.open("","_blank");
+  w.document.write(html);
+  w.document.close();
+  w.focus();
+  setTimeout(()=>w.print(),300);
+}
+// ===== Executive Planner — Settings Tab =====
+
+function setRender(c){
+  c.innerHTML=`<div class="set-page"><h2>${svg(ICON.set,22)} ตั้งค่า</h2><div class="set-section"><h3>${svg(ICON.users,18)} ผู้บริหาร</h3><p>จำนวน: ${secEx.length} ท่าน</p>${canManageExec()?`<button class="btn-pri" onclick="exMgrRender()">จัดการผู้บริหาร</button>`:""}</div><div class="set-section"><h3>${svg(ICON.lock,18)} PIN</h3><button class="btn-sec" onclick="pinSetup()">เปลี่ยน PIN</button></div><div class="set-section"><h3>🎨 ธีม</h3><div class="theme-row"><button class="chip ${theme.mode==="auto"?"active":""}" onclick="setTheme('auto')">อัตโนมัติ</button><button class="chip ${theme.mode==="light"?"active":""}" onclick="setTheme('light')">สว่าง</button><button class="chip ${theme.mode==="dark"?"active":""}" onclick="setTheme('dark')">มืด</button></div></div><div class="set-section"><h3>👤 บทบาทปัจจุบัน</h3><p>${ROLES[userRole]?.label||userRole}</p><small class="muted">บทบาทจริงจะผูกกับ Supabase Auth + RLS (เฟสถัดไป)</small></div><div class="set-section"><h3>ℹ เกี่ยวกับ</h3><p><b>${EP_NAME}</b> v${EP_VERSION}</p><p>${EP_DATE}</p><p class="muted">ใช้ฐานข้อมูลร่วมกับ Prime Planner</p><p class="warn">⚠ ยังไม่ได้ทดสอบบน iPad จริง</p></div><div class="set-section"><h3>🗄 ข้อมูล</h3><p>รายการทั้งหมด: ${secs.length}</p><p>นัดหมาย: ${secs.filter(r=>r.t==="appt").length} · คำขอ: ${secs.filter(r=>r.t==="req").length} · เอกสาร: ${secs.filter(r=>r.t==="doc").length} · ทริป: ${secs.filter(r=>r.t==="trip").length} · สั่งการ: ${secs.filter(r=>r.t==="dir").length}</p></div></div>`;
+}
+
+function setTheme(mode){
+  theme.mode=mode;
+  try{localStorage.setItem("ep-theme",JSON.stringify(theme));}catch(e){}
+  applyTheme(); renderMain();
+}
+// ===== Executive Planner — Boot =====
+
+async function boot(){
+  applyTheme();
+  // Init Supabase
+  SB=supabase.createClient(CFG.url,CFG.key);
+  // Get user
+  const {data:{user}}=await SB.auth.getUser();
+  uid=user?.id||"anon";
+  // Load meta
+  const {data:meta}=await SB.from("rows").select("*").eq("kind","meta").eq("uid",uid);
+  (meta||[]).forEach(r=>{
+    if(r.id==="meta/secex")secEx=r.data||[];
+    if(r.id==="meta/secpin")secPin=r.data||null;
+  });
+  // Load sec data
+  const {data:rows}=await SB.from("rows").select("*").eq("kind","sec").eq("uid",uid);
+  secs=(rows||[]).map(r=>Object.assign({_id:r.id},r.data));
+  // Set initial day
+  ST.day=today();
+  // Render
+  topBar(); navRender();
+  if(!secPin)ST.unl=true; // no PIN set = auto unlock
+  renderMain();
+  // Register SW for PWA
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  }
+}
+document.addEventListener("DOMContentLoaded",boot);
