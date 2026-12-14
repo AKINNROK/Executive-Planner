@@ -9,6 +9,11 @@ cat src/js/01-core.js \
     src/js/04-tabs.js \
     src/js/05-export.js \
     src/js/06-settings.js \
+    src/js/08-yearly.js \
+    src/js/09-daily.js \
+    src/js/10-habit.js \
+    src/js/11-budget.js \
+    src/js/12-projects.js \
     src/js/07-boot.js \
     > public/app.js
 
