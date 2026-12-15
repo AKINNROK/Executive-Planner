@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
-echo "🔨 Building Executive Planner v1.0.0..."
+VER="1.1.0"
+echo "🔨 Building Executive Planner v${VER}..."
 
 # Concat JS
 cat src/js/01-core.js \
@@ -34,12 +35,12 @@ echo "   style.css: $(wc -c < public/style.css | tr -d ' ') bytes"
 
 # Create zip for deploy
 cd public
-zip -r ../executive-planner-v1.0.0-app.zip . -x "*.DS_Store"
+zip -r ../executive-planner-v${VER}-app.zip . -x "*.DS_Store"
 cd ..
-zip -r executive-planner-v1.0.0-src.zip src/ build.sh -x "*.DS_Store"
+zip -r executive-planner-v${VER}-src.zip src/ build.sh -x "*.DS_Store"
 
 echo ""
-echo "📦 executive-planner-v1.0.0-app.zip  (deploy)"
-echo "📦 executive-planner-v1.0.0-src.zip  (source)"
+echo "📦 executive-planner-v${VER}-app.zip  (deploy)"
+echo "📦 executive-planner-v${VER}-src.zip  (source)"
 echo ""
 echo "⚠ ยังไม่ได้ทดสอบบน iPad จริง"

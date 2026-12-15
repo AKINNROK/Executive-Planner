@@ -20,6 +20,8 @@ async function boot(){
   ST.day=today();
   ST.yr=new Date().getFullYear();
   ST.mo=new Date().getMonth();
+  // Load lock timeout preference
+  try{ST.lockTimeout=parseInt(localStorage.getItem("ep-lock-timeout"))||300000;}catch(e){ST.lockTimeout=300000;}
   // Render
   topBar(); navRender();
   if(!secPin)ST.unl=true; // no PIN set = auto unlock

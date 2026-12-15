@@ -1,8 +1,8 @@
-// ===== Executive Planner v1.0.0 — Core Module =====
+// ===== Executive Planner v1.1.0 — Core Module =====
 // ระบบงานเลขานุการผู้บริหารระดับสูง · ใช้ฐานข้อมูลเดียวกับ Prime Planner
 // ข้อมูล: rows(id, uid, kind, data, updated_at) · kind="sec" · data.t = appt|req|doc|trip|dir
-const EP_VERSION="1.0.0";
-const EP_DATE="14 ธ.ค. 2026";
+const EP_VERSION="1.1.0";
+const EP_DATE="15 ธ.ค. 2026";
 const EP_NAME="Executive Planner";
 
 // ===== Constants =====

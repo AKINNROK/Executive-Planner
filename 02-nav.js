@@ -75,7 +75,7 @@ function pinScreen(c){
     if(k==="del")return`<button class="numpad-btn numpad-del" onclick="pinKeyDel()">⌫</button>`;
     return`<button class="numpad-btn" onclick="pinKey(${k})">${k}</button>`;
   }).join("");
-  c.innerHTML=`<div class="pin-box"><img src="logo.png" alt="EP" class="pin-logo"><h2>Executive Planner</h2><p class="pin-sub">ป้อน PIN เพื่อเข้าใช้งาน</p><div class="pin-dots">${dots}</div><div class="numpad">${keys}</div>${!secPin?'<p class="hint">ยังไม่ตั้ง PIN</p><button class="btn-sec btn-sm" onclick="pinSetup()">ตั้ง PIN ใหม่</button>':""}</div>`;
+  c.innerHTML=`<div class="pin-box"><img src="logo.png" alt="EP" class="pin-logo"><h2>Executive Planner ล็อกอยู่</h2><p class="pin-sub">ใส่รหัส PIN เพื่อเปิดแอป</p><div class="pin-dots">${dots}</div><div class="numpad">${keys}</div><button class="btn-pri pin-unlock-btn" onclick="pinCheckBuf()" style="margin-top:20px;width:100%;max-width:260px">ปลดล็อก</button>${secPin?'<p style="margin-top:12px"><a href="#" onclick="pinForgot();return false;" style="font-size:13px;color:var(--ink-3)">ลืมรหัส PIN?</a></p>':'<p class="hint" style="margin-top:12px">ยังไม่ตั้ง PIN</p><button class="btn-sec btn-sm" onclick="pinSetup()">ตั้ง PIN ใหม่</button>'}</div>`;
 }
 function pinKey(n){
   if(pinBuf.length>=6)return;
@@ -130,9 +130,12 @@ async function pinSetup(){
   topBar(); navRender(); renderMain();
   notify("ตั้ง PIN เรียบร้อย","ok");
 }
+async function pinForgot(){
+  if(!await confirm2("ลืมรหัส PIN?\n\nต้องติดต่อเลขาฯ หลัก หรือผู้ดูแลระบบ เพื่อรีเซ็ต PIN ใหม่","เข้าใจแล้ว"))return;
+}
 function lockApp(){ST.unl=false;renderMain();}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)lockApp();});
-setInterval(()=>{if(ST.unl&&Date.now()-ST.last>300000)lockApp();},10000);
+setInterval(()=>{const t=ST.lockTimeout||300000;if(t>0&&ST.unl&&Date.now()-ST.last>t)lockApp();},10000);
 document.addEventListener("pointerdown",()=>{ST.last=Date.now();});
 document.addEventListener("keydown",()=>{ST.last=Date.now();});
 
